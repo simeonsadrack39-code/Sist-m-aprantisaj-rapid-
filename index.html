@@ -19,6 +19,14 @@
 .nav-badge{background:var(--red);color:#fff;font-size:11px;padding:2px 6px;border-radius:10px;font-weight:bold;display:inline-block}
 .main{flex:1;min-width:0;padding:22px}.page-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}.page-head h2{margin:0;color:var(--b)}.card,.stat,.dash-card{background:white;border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:16px}.card h3,.dash-card h3{color:var(--b);margin-top:0}.stats-grid,.dashboard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}.stat small{color:var(--mut)}.stat strong{display:block;font-size:27px;color:var(--b);margin-top:8px}.dash-card{display:flex;flex-direction:column;gap:9px}.dash-card p{color:var(--mut);font-size:14px;line-height:1.5;flex:1}.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;background:white}th,td{border-bottom:1px solid var(--bd);padding:10px;text-align:left;font-size:13px;overflow-wrap:anywhere}th{background:#f8fafc;color:var(--b)}.actions{display:flex;gap:6px;flex-wrap:wrap}.actions .btn{font-size:12px;padding:7px 9px}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.full{grid-column:1/-1}.muted{color:var(--mut)}.welcome{background:linear-gradient(120deg,#2563eb,#1e40af);color:white}.welcome h3{color:white}.welcome p{line-height:1.6}.badge{display:inline-block;padding:4px 8px;border-radius:20px;font-size:11px;background:#dcfce7;color:#15803d}.wait{background:#ffedd5;color:#c2410c}
 .exam-question,.course-note{padding:15px;border:1px solid var(--bd);border-radius:10px;margin:12px 0;background:#fff}.exam-question h4{color:var(--b);margin:0 0 10px}.exam-option{display:flex;align-items:center;gap:8px;padding:8px;background:#f8faff;margin:5px 0;border-radius:6px}.exam-option input{width:auto}.exam-option span{flex:1}.timer{font-size:26px;text-align:center;padding:13px;background:#eff6fc;border:2px solid var(--bd);border-radius:10px;position:sticky;top:70px;z-index:3}.timer.warning{background:#fee2e2;color:#991b1b}.course-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}.course-note img{max-width:100%;max-height:600px;display:block;margin:12px auto}#toast{position:fixed;bottom:18px;right:18px;background:#0f172a;color:white;padding:13px 16px;border-radius:8px;z-index:99;max-width:90%}footer{text-align:center;padding:20px;color:var(--mut);font-size:12px}
+.media-box{margin:12px 0;padding:12px;border:1px solid var(--bd);border-radius:8px;background:#f8fafc}
+.media-box iframe{width:100%;max-width:640px;aspect-ratio:16/9;border:0;border-radius:8px;display:block;margin:8px auto}
+.qa-pair{padding:10px 12px;margin:8px 0;border-left:3px solid var(--b);background:#f8fafc;border-radius:6px}
+.qa-q{font-weight:bold;color:var(--txt);margin-bottom:4px}
+.qa-a{color:#1e293b;white-space:pre-wrap;overflow-wrap:anywhere}
+.alert-normal{background:#dcfce7;color:#166534;border:1px solid #86efac}
+.alert-vigilance{background:#fef3c7;color:#92400e;border:1px solid #fcd34d}
+.alert-critique{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5}
 @media(max-width:800px){.layout{display:block}.sidebar{width:100%;display:flex;flex-wrap:wrap;gap:3px}.sidebar-title{width:100%}.nav-btn{width:auto;flex:1 1 130px;font-size:13px}.main{padding:12px}.form-grid{grid-template-columns:1fr}.full{grid-column:auto}.topbar{position:static}.timer{top:5px}}
 /* ===== TABLEAUX DES HORAIRES ===== */
 .schedule-table-wrap {
@@ -214,8 +222,199 @@ googleProvider.setCustomParameters({prompt:"select_account"});
 const $=id=>document.getElementById(id),stamp=()=>serverTimestamp();
 let currentUser=null,currentProfile=null,currentPage="accueil",installPrompt=null,timerInterval=null,activeExam=null,activeAttempt=null,answerCache={},saveQueue=Promise.resolve();
 
-
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+function extractDriveFileId(rawUrl){
+  if(!rawUrl) return null;
+  try{
+    const url = new URL(String(rawUrl).trim());
+    if(url.protocol !== "https:") return null;
+    if(!["drive.google.com", "docs.google.com"].includes(url.hostname)) return null;
+    const pathMatch = url.pathname.match(/\/file\/d\/([^/]+)/);
+    if(pathMatch && pathMatch[1]) return pathMatch[1];
+    const queryId = url.searchParams.get("id");
+    if(queryId) return queryId;
+    return null;
+  }catch(e){
+    return null;
+  }
+}
+
+function buildDriveAudioInfo(rawUrl){
+  const trimmed = String(rawUrl || "").trim();
+  if(!trimmed) return null;
+  const fileId = extractDriveFileId(trimmed);
+  let validHttps = false;
+  try{
+    const u = new URL(trimmed);
+    validHttps = u.protocol === "https:";
+  }catch(e){
+    validHttps = false;
+  }
+  if(!validHttps) return { invalid: true, raw: trimmed };
+  if(fileId){
+    return {
+      invalid: false,
+      fileId,
+      shareUrl: trimmed,
+      streamUrl: `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`,
+      downloadUrl: `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`
+    };
+  }
+  return {
+    invalid: false,
+    fileId: null,
+    shareUrl: trimmed,
+    streamUrl: null,
+    downloadUrl: trimmed
+  };
+}
+
+function extractYouTubeId(rawUrl){
+  if(!rawUrl) return null;
+  try{
+    const url = new URL(String(rawUrl).trim());
+    if(!["https:", "http:"].includes(url.protocol)) return null;
+    const host = url.hostname.replace(/^www\./, "").toLowerCase();
+    if(host === "youtu.be"){
+      const id = url.pathname.split("/").filter(Boolean)[0];
+      return id && /^[A-Za-z0-9_-]{6,}$/.test(id) ? id : null;
+    }
+    if(host === "youtube.com" || host === "m.youtube.com" || host === "music.youtube.com"){
+      const vParam = url.searchParams.get("v");
+      if(vParam && /^[A-Za-z0-9_-]{6,}$/.test(vParam)) return vParam;
+      const parts = url.pathname.split("/").filter(Boolean);
+      if(parts.length >= 2 && ["embed", "shorts", "live", "v"].includes(parts[0])){
+        return /^[A-Za-z0-9_-]{6,}$/.test(parts[1]) ? parts[1] : null;
+      }
+    }
+    return null;
+  }catch(e){
+    return null;
+  }
+}
+
+function renderYouTubeBlock(rawUrl){
+  const trimmed = String(rawUrl || "").trim();
+  if(!trimmed) return "";
+  const videoId = extractYouTubeId(trimmed);
+  if(!videoId){
+    return `<div class="media-box"><p class="muted" style="margin:0;">Lien YouTube non reconnu : <a href="${esc(trimmed)}" target="_blank" rel="noopener noreferrer">${esc(trimmed)}</a></p></div>`;
+  }
+  const embedSrc = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}`;
+  const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
+  return `
+    <div class="media-box">
+      <div style="font-weight:bold;margin-bottom:6px;">🎬 Vidéo YouTube</div>
+      <iframe src="${esc(embedSrc)}" title="Lecteur vidéo YouTube" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
+      <div class="actions" style="justify-content:center;margin-top:8px;">
+        <a class="btn secondary" href="${esc(watchUrl)}" target="_blank" rel="noopener noreferrer">↗ Ouvrir sur YouTube</a>
+      </div>
+    </div>
+  `;
+}
+
+function renderDriveAudioBlock(rawUrl){
+  const info = buildDriveAudioInfo(rawUrl);
+  if(!info) return "";
+  if(info.invalid){
+    return `<div class="media-box"><p class="muted" style="margin:0;">Lien audio Google Drive invalide : ${esc(info.raw)}</p></div>`;
+  }
+  return `
+    <div class="media-box">
+      <div style="font-weight:bold;margin-bottom:6px;">🎧 Audio Google Drive</div>
+      ${info.streamUrl ? `
+        <audio controls preload="none" src="${esc(info.streamUrl)}" style="width:100%;margin:6px 0;">
+          Votre navigateur ne supporte pas la lecture audio intégrée.
+        </audio>
+        <div class="muted" style="font-size:12px;margin-bottom:8px;">
+          Si la lecture intégrée est bloquée par les paramètres Google Drive du fichier, utilisez les boutons ci-dessous.
+        </div>
+      ` : `
+        <div class="muted" style="font-size:12px;margin-bottom:8px;">
+          Ce lien Google Drive ne contient pas d'identifiant de fichier direct ; ouvrez-le via Google Drive.
+        </div>
+      `}
+      <div class="actions">
+        <a class="btn primary" href="${esc(info.downloadUrl)}" target="_blank" rel="noopener noreferrer">📥 Télécharger l'audio</a>
+        <a class="btn secondary" href="${esc(info.shareUrl)}" target="_blank" rel="noopener noreferrer">↗ Ouvrir dans Google Drive</a>
+      </div>
+    </div>
+  `;
+}
+
+function parseAnswersObject(value){
+  if(value === null || value === undefined || value === "") return null;
+  let data = value;
+  if(typeof data === "string"){
+    try{
+      const parsed = JSON.parse(data);
+      if(parsed && typeof parsed === "object") data = parsed;
+      else return null;
+    }catch(e){
+      return null;
+    }
+  }
+  if(typeof data !== "object") return null;
+  return data;
+}
+
+function renderQuestionAnswerPairs(questionsList, answersValue, attachmentsList = []){
+  const qs = Array.isArray(questionsList) ? questionsList : [];
+  const parsedObj = parseAnswersObject(answersValue);
+
+  let html = "";
+  if(qs.length > 0){
+    html += qs.map((q, idx) => {
+      const qNum = idx + 1;
+      const qText = q?.question ?? q?.texte ?? q?.enonce ?? `Question ${qNum}`;
+      let ansText = "Aucune réponse enregistrée.";
+      if(parsedObj){
+        const rawAns = parsedObj[String(idx)] ?? parsedObj[idx] ?? parsedObj[`q${idx}`] ?? parsedObj[String(qNum)];
+        if(rawAns !== undefined && rawAns !== null && String(rawAns).trim() !== ""){
+          ansText = Array.isArray(rawAns) ? rawAns.join(", ") : String(rawAns);
+        }
+      }else if(typeof answersValue === "string" && answersValue.trim() !== "" && qs.length === 1){
+        ansText = answersValue.trim();
+      }
+      return `
+        <div class="qa-pair">
+          <div class="qa-q">QUESTION ${qNum} : ${esc(qText)}</div>
+          <div class="qa-a"><strong>RÉPONSE DE L'ÉTUDIANT :</strong> ${esc(ansText)}</div>
+        </div>
+      `;
+    }).join("");
+  }else if(parsedObj){
+    const keys = Object.keys(parsedObj).sort((a, b) => {
+      const na = Number(a), nb = Number(b);
+      if(Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
+      return a.localeCompare(b);
+    });
+    html += keys.map((k, idx) => {
+      const num = Number.isFinite(Number(k)) ? Number(k) + 1 : idx + 1;
+      const val = parsedObj[k];
+      const ansText = (val === undefined || val === null || String(val).trim() === "")
+        ? "Aucune réponse enregistrée."
+        : (Array.isArray(val) ? val.join(", ") : String(val));
+      return `
+        <div class="qa-pair">
+          <div class="qa-q">QUESTION ${num} : (Énoncé non joint à cette remise)</div>
+          <div class="qa-a"><strong>RÉPONSE DE L'ÉTUDIANT :</strong> ${esc(ansText)}</div>
+        </div>
+      `;
+    }).join("");
+  }else{
+    return formatAnswersHtml(answersValue);
+  }
+
+  const validAttachments = (Array.isArray(attachmentsList) ? attachmentsList : []).filter(Boolean);
+  if(validAttachments.length > 0){
+    html += `<div style="margin-top:8px;"><b>Pièces jointes :</b> ${validAttachments.map(link => `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(link)}</a>`).join(" · ")}</div>`;
+  }
+
+  return html;
+}
+
 function formatAnswersHtml(value){
 if(value===null||value===undefined||value===""){
 return "Aucune réponse enregistrée.";
@@ -377,6 +576,7 @@ $("authScreen").classList.add("hidden");$("app").classList.remove("hidden");
 $("userInfo").textContent=`${currentProfile.nom||user.displayName||user.email} — ${roleName(currentProfile.role)}`;
 await chargerNomsClasses();
 await chargerNomsUtilisateurs();
+await updateNotificationCounts();
 buildNavigation();await openPage("accueil");
 }catch(e){console.error(e);await signOut(auth).catch(()=>{});currentUser=null;currentProfile=null;authMessage("Erreur de chargement du profil : "+friendly(e),"error")}
 finally{loginLock=false}
@@ -502,92 +702,16 @@ authMessage("Compte créé avec succès. Veuillez vérifier votre email. L'admin
 finally{registrationBusy=false;btn.disabled=false;}
 });
 $("googleBtn").addEventListener("click", async () => {
+  const email = ($("loginEmail")?.value || "").trim();
+  const password = ($("loginPassword")?.value || "");
   try {
     await signInWithPopup(auth, googleProvider);
   } catch (e) {
     console.error("Erreur de connexion Google :", e);
     authMessage(friendly(e), "error");
   }
-  // Pou yon elèv oswa pwofesè, verifye kont ki deja egziste a.
   if (!email || !password) {
-    authMessage(
-      "Entrez votre adresse e-mail et votre mot de passe pour associer votre compte Google.",
-      "error"
-    );
     return;
-  }
-
-  try {
-    authMessage("Vérification de votre compte en cours…");
-
-    const credential = await signInWithEmailAndPassword(
-      auth,
-      email,
-      password
-    );
-
-    const user = credential.user;
-    const profileRef = doc(db, "users", user.uid);
-    const profileSnap = await getDoc(profileRef);
-
-    if (!profileSnap.exists()) {
-      await signOut(auth).catch(() => {});
-      authMessage(
-        "Aucun profil trouvé pour ce compte. Vérifiez votre inscription.",
-        "error"
-      );
-      return;
-    }
-
-    const profile = profileSnap.data();
-    const role = String(profile.role || "").toLowerCase();
-
-    if (
-      profile.status !== "accepted" ||
-      !["eleve", "etudiant", "professeur"].includes(role)
-    ) {
-      await signOut(auth).catch(() => {});
-      authMessage(
-        profile.status === "refuse"
-          ? "Votre demande a été refusée."
-          : "Votre compte doit être approuvé par l'administrateur avant d'associer Google.",
-        "error"
-      );
-      return;
-    }
-
-    // Si Google est déjà associé, le compte peut être utilisé directement.
-    if (
-      user.providerData.some(
-        provider => provider.providerId === "google.com"
-      )
-    ) {
-      authMessage(
-        "Google est déjà associé à votre compte. Déconnectez-vous puis utilisez le bouton Google pour vous connecter.",
-        "success"
-      );
-      return;
-    }
-
-    // Associe Google au compte existant et approuvé.
-    await linkWithPopup(user, googleProvider);
-
-    authMessage(
-      "Votre compte Google est maintenant associé. Vous pourrez utiliser Google pour vos prochaines connexions.",
-      "success"
-    );
-
-  } catch (e) {
-    console.error("Association Google :", e);
-
-    if (e.code === "auth/credential-already-in-use") {
-      authMessage(
-        "Ce compte Google est déjà associé à un autre compte. Contactez l'administrateur pour résoudre ce conflit.",
-        "error"
-      );
-    } else {
-      authMessage(friendly(e), "error");
-    }
   }
 });
 
@@ -612,7 +736,7 @@ const modules=[
 {id:"resultats",title:"Résultats",collection:"resultats",fields:[["etudiantId","Compte élève"],["classeId","Classe"],["matiereId","Code matière"],["note100","Note sur 100"],["note20","Note sur 20"],["commentaire","Commentaire"],["dateDebut","Date de début de visibilité"],["dateLimite","Date de fin de visibilité"]]},
 {id:"videos",title:"Vidéos",collection:"videos",fields:[["titre","Titre"],["classeId","Classe"],["url","Lien vidéo"],["description","Description"],["dateDebut","Date de début"],["dateLimite","Date de fin"]]},
 {id:"documents",title:"Documents",collection:"documents",fields:[["titre","Titre"],["classeId","Classe"],["url","Lien document"],["description","Description"],["dateDebut","Date de début"],["dateLimite","Date de fin"]]},
-{id:"annonces",title:"Annonces",collection:"annonces",fields:[["titre","Titre de l'annonce"],["message","Message officiel"],["dateDebut","Date de début"],["dateLimite","Date limite"],["cible","Cible"]]},
+{id:"annonces",title:"Annonces",collection:"annonces",fields:[["titre","Titre de l'annonce"],["message","Message officiel"],["categorie","Catégorie"],["dateDebut","Date de début"],["dateLimite","Date limite"],["cible","Cible"]]},
 {id:"statistiques",title:"Statistiques",collection:"statistiques",fields:[["nom","Nom"],["description","Description"],["valeur","Valeur"]]},
 {id:"configuration",title:"Configuration",collection:"configuration",fields:[["nom","Nom"],["valeur","Valeur"],["description","Description"]]}
 ];
@@ -648,6 +772,36 @@ const navItems = [
 const studentPages=["accueil","annonces","devoirs","examens","notes_cours","remises","resultats","bulletin","videos","documents","horaire_cours","horaire_examens"];
 const teacherPages=["accueil","annonces","devoirs","examens","notes_cours","remises","resultats","videos","documents","horaire_cours","horaire_examens"];
 
+function normalizeAnnonceCategory(annonce){
+  const rawCat = String(annonce?.categorie || "").trim().toLowerCase();
+  if(rawCat){
+    if(["etudiants","etudiant","eleves","eleve"].includes(rawCat)) return "etudiants";
+    if(["professeurs","professeur","prof"].includes(rawCat)) return "professeurs";
+    if(["administrateurs","administrateur","admin"].includes(rawCat)) return "administrateurs";
+    if(["tous","all","general","général"].includes(rawCat)) return "tous";
+    return rawCat;
+  }
+  const rawCible = String(annonce?.cible || "").trim().toLowerCase();
+  if(rawCible.includes("prof")) return "professeurs";
+  if(rawCible.includes("eleve") || rawCible.includes("etud")) return "etudiants";
+  if(rawCible.includes("admin")) return "administrateurs";
+  if(rawCible === "tous") return "tous";
+  return "non_categorisee";
+}
+
+function canViewAnnonce(annonce){
+  if(!annonce) return false;
+  if(isAdmin()) return true;
+  const cat = normalizeAnnonceCategory(annonce);
+  if(isStudent()){
+    return cat === "etudiants" || cat === "tous";
+  }
+  if(isProfessor()){
+    return cat === "professeurs" || cat === "tous";
+  }
+  return false;
+}
+
 let cacheNomsClasses = {};
 async function chargerNomsClasses() {
   try {
@@ -665,9 +819,75 @@ function nomClasseLisible(id) {
   return cacheNomsClasses[id] || id;
 }
 
+function getSeenSubmissionsMap(){
+  if(!currentUser) return {};
+  try{
+    return JSON.parse(localStorage.getItem("seen_submissions_" + currentUser.uid) || "{}");
+  }catch(e){
+    return {};
+  }
+}
+
+function markSubmissionsAsSeen(page){
+  if(!currentUser) return;
+  try{
+    const map = getSeenSubmissionsMap();
+    if(page === "remises"){
+      (window.__unseenRemiseIds || []).forEach(id => { map["remise_" + id] = true; });
+    }
+    if(page === "examens"){
+      (window.__unseenAttemptIds || []).forEach(id => { map["attempt_" + id] = true; });
+    }
+    localStorage.setItem("seen_submissions_" + currentUser.uid, JSON.stringify(map));
+  }catch(e){}
+}
+
 let notificationCounts = {};
 async function updateNotificationCounts(){
-  if(!currentUser || !isStudent()) return;
+  if(!currentUser) return;
+  if(isAdmin() || isProfessor()){
+    try{
+      const seenMap = getSeenSubmissionsMap();
+      let remDocs = [];
+      let attDocs = [];
+      if(isAdmin()){
+        const [rSnap, aSnap] = await Promise.all([
+          getDocs(collection(db, "remises")),
+          getDocs(collection(db, "tentatives_examens"))
+        ]);
+        remDocs = rSnap.docs;
+        attDocs = aSnap.docs;
+      }else{
+        const [rSnap, aSnap] = await Promise.all([
+          getDocs(query(collection(db, "remises"), where("professeurUid", "==", currentUser.uid))),
+          getDocs(query(collection(db, "tentatives_examens"), where("professeurUid", "==", currentUser.uid)))
+        ]);
+        remDocs = rSnap.docs;
+        attDocs = aSnap.docs;
+      }
+
+      const unseenRemises = remDocs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .filter(r => (r.statut === "soumis" || r.dateRemise || r.contenu !== undefined) && !seenMap["remise_" + d.id]);
+
+      const unseenAttempts = attDocs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .filter(a => a.statut === "termine" && !seenMap["attempt_" + d.id]);
+
+      window.__unseenRemiseIds = unseenRemises.map(x => x.id);
+      window.__unseenAttemptIds = unseenAttempts.map(x => x.id);
+
+      notificationCounts = {
+        remises: unseenRemises.length,
+        examens: unseenAttempts.length
+      };
+    }catch(e){
+      notificationCounts = { remises: 0, examens: 0 };
+    }
+    return;
+  }
+
+  if(!isStudent()) return;
   try{
     const cl = currentProfile?.classeId || "";
     const uid = currentUser.uid;
@@ -704,7 +924,7 @@ async function updateNotificationCounts(){
     const bullList = bullSnap.docs.map(d=>({id:d.id}));
     const vidList = vidSnap.docs.map(d=>({id:d.id}));
     const docList = docSnap.docs.map(d=>({id:d.id}));
-    const annList = annSnap.docs.map(d=>({id:d.id}));
+    const annList = annSnap.docs.map(d=>({id:d.id, ...d.data()})).filter(a=>canViewAnnonce(a));
     const hcList = hcSnap.docs.map(d=>({id:d.id}));
     const heList = heSnap.docs.map(d=>({id:d.id}));
 
@@ -725,7 +945,16 @@ async function updateNotificationCounts(){
 }
 
 async function markPageAsSeen(page){
-  if(!currentUser || !isStudent()) return;
+  if(!currentUser) return;
+  if(isAdmin() || isProfessor()){
+    if(page === "remises" || page === "examens"){
+      markSubmissionsAsSeen(page);
+      await updateNotificationCounts();
+      buildNavigation();
+    }
+    return;
+  }
+  if(!isStudent()) return;
   try{
     const cl = currentProfile?.classeId || "";
     const uid = currentUser.uid;
@@ -748,7 +977,9 @@ async function markPageAsSeen(page){
 
     if(snap){
       snap.docs.forEach(d => {
-        seenMap[page + "_" + d.id] = true;
+        if(page !== "annonces" || canViewAnnonce({ id: d.id, ...d.data() })){
+          seenMap[page + "_" + d.id] = true;
+        }
       });
       localStorage.setItem(cacheKey, JSON.stringify(seenMap));
       await updateNotificationCounts();
@@ -767,11 +998,11 @@ id==="bulletin"
 : isAdmin()||(currentProfile?.role==="professeur"?teacherPages:studentPages).includes(id)
 ).forEach(([id,label])=>{
 const b=document.createElement("button");b.className="nav-btn"+(id===currentPage?" active":"");
-const count = isStudent() ? (notificationCounts[id] || 0) : 0;
+const count = notificationCounts[id] || 0;
 b.innerHTML = `<span>${esc(label)}</span>${count > 0 ? `<span class="nav-badge">${count}</span>` : ""}`;
 b.onclick=()=>openPage(id);n.appendChild(b)
 });
-if(isAdmin())for(const [id,label] of [["utilisateurs","👥 Utilisateurs"],["sauvegarde","💾 Sauvegarde"]]){
+if(isAdmin())for(const [id,label] of [["utilisateurs","👥 Utilisateurs"],["sauvegarde","💾 Sauvegarde"],["controle_ressources","🛡️ Contrôle ressources"]]){
 const b=document.createElement("button");b.className="nav-btn"+(id===currentPage?" active":"");b.textContent=label;b.onclick=()=>openPage(id);n.appendChild(b)
 }
 }
@@ -788,14 +1019,9 @@ stopTimer();
 currentPage=page;
 await chargerNomsClasses();
 await chargerNomsUtilisateurs();
-if(isStudent()){
-  await updateNotificationCounts();
-}
+await updateNotificationCounts();
 buildNavigation();
-
-if(isStudent()){
-  await markPageAsSeen(page);
-}
+await markPageAsSeen(page);
 
 const mod=modules.find(m=>m.id===page);
 const titles={
@@ -805,6 +1031,7 @@ const titles={
   notes_cours:"Notes de cours",
   utilisateurs:"Gestion des utilisateurs",
   sauvegarde:"Sauvegarde",
+  controle_ressources:"Contrôle des ressources",
   horaire_cours:"Emploi du temps",
   horaire_examens:"Planning des examens",
   bulletin:"Mon bulletin"
@@ -821,6 +1048,7 @@ if(page==="horaire_examens") return await renderSchedule(page);
 if(page==="bulletin") return await renderBulletin();
 if(page==="utilisateurs") return await renderUsers();
 if(page==="sauvegarde") return await renderBackup();
+if(page==="controle_ressources") return await renderResourceControlSection(true);
 if(page==="contacter_admin") return contacterAdministration();
 
 if(mod) return await renderModule(mod);
@@ -838,7 +1066,10 @@ const message = "Bonjour, je vous contacte depuis l’application Système d’a
 const url = "https://wa.me/" + numero + "?text=" + encodeURIComponent(message);
 window.open(url, "_blank");
 }
-function dash(icon,title,desc,page){return`<div class="dash-card"><div style="font-size:27px">${icon}</div><h3>${esc(title)}</h3><p>${esc(desc)}</p><button class="btn secondary" onclick="window.goPage('${page}')">Ouvrir →</button></div>`}
+function dash(icon,title,desc,page,badgeCount=0){
+  const badgeHtml = badgeCount > 0 ? ` <span class="nav-badge">${badgeCount}</span>` : "";
+  return `<div class="dash-card"><div style="font-size:27px">${icon}</div><h3>${esc(title)}${badgeHtml}</h3><p>${esc(desc)}</p><button class="btn secondary" onclick="window.goPage('${page}')">Ouvrir →</button></div>`;
+}
 
 async function renderDashboard(){
 const name=currentProfile?.nom||currentUser?.displayName||currentUser?.email||"Utilisateur";
@@ -850,9 +1081,7 @@ try {
   const activeAnnonces = annSnap.docs.map(d=>({id:d.id, ...d.data()})).filter(a=>{
     const debut = a.dateDebut ? new Date(a.dateDebut).getTime() : 0;
     const fin = a.dateLimite ? new Date(a.dateLimite).getTime() : Infinity;
-    const cible = (a.cible || "tous").toLowerCase();
-    const matchesCible = cible==="tous" || (isStudent() && cible.includes("eleve")) || (isProfessor() && cible.includes("prof"));
-    return now >= debut && now <= fin && matchesCible;
+    return now >= debut && now <= fin && canViewAnnonce(a);
   });
 
   if(activeAnnonces.length > 0){
@@ -889,14 +1118,15 @@ html+=`<div class="card" style="border:1px solid var(--bd);background:#f8fafc;ma
   </div>
 </div>`;
 
-html+='<div class="dashboard-grid">'+dash("👥","Utilisateurs","Approuver les comptes et attribuer les rôles.","utilisateurs")+dash("📢","Annonces","Diffuser des avis et informations officielles.","annonces")+dash("🎓","Bulletins","Gérer et publier les bulletins scolaires.","bulletin")+dash("🏫","Classes","Organiser les classes.","classes")+dash("🎓","Étudiants","Gérer les dossiers.","etudiants")+dash("👨‍🏫","Professeurs","Gérer les professeurs.","professeurs")+dash("⏱️","Examens","Créer des QCM et questions ouvertes.","examens")+dash("📒","Notes de cours","Publier des textes et photos de cours.","notes_cours")+dash("📥","Corrections","Consulter les travaux remis.","remises")+dash("💾","Sauvegarde","Sauvegarder les données.","sauvegarde")+'</div>';
+html+='<div class="dashboard-grid">'+dash("👥","Utilisateurs","Approuver les comptes et attribuer les rôles.","utilisateurs")+dash("📢","Annonces","Diffuser des avis et informations officielles.","annonces")+dash("🎓","Bulletins","Gérer et publier les bulletins scolaires.","bulletin")+dash("🏫","Classes","Organiser les classes.","classes")+dash("🎓","Étudiants","Gérer les dossiers.","etudiants")+dash("👨‍🏫","Professeurs","Gérer les professeurs.","professeurs")+dash("⏱️","Examens","Créer des QCM et questions ouvertes.","examens",notificationCounts.examens||0)+dash("📒","Notes de cours","Publier des textes et photos de cours.","notes_cours")+dash("📥","Corrections","Consulter les travaux remis.","remises",notificationCounts.remises||0)+dash("💾","Sauvegarde","Sauvegarder les données.","sauvegarde")+dash("🛡️","Contrôle des ressources","Surveiller la consommation, les quotas et la maintenance.","controle_ressources")+'</div>';
+html+=`<div id="dashboardResourceControl"></div>`;
 }else if(currentProfile.role==="professeur"){
 html+='<div class="dashboard-grid">'
 +dash("📢","Annonces","Consulter les annonces officielles.","annonces")
 +dash("📑","Devoirs","Créer et gérer les devoirs.","devoirs")
-+dash("⏱️","Examens","Créer des QCM et questions ouvertes.","examens")
++dash("⏱️","Examens","Créer des QCM et questions ouvertes.","examens",notificationCounts.examens||0)
 +dash("📒","Notes de cours","Publier les cours.","notes_cours")
-+dash("📥","Corrections","Corriger les travaux et examens.","remises")
++dash("📥","Corrections","Corriger les travaux et examens.","remises",notificationCounts.remises||0)
 +dash("📊","Résultats","Consulter les notes.","resultats")
 +dash("🎓","Bulletins","Préparer les notes pour les bulletins.","bulletin")
 +'</div>';
@@ -913,6 +1143,10 @@ html+='<div class="dashboard-grid">'
 }
 $("pageContent").innerHTML=html;
 
+if(isAdmin() && $("dashboardResourceControl")){
+  await renderResourceControlSection(false, "dashboardResourceControl");
+}
+
 if($("toggleAppStatusBtn")){
   $("toggleAppStatusBtn").onclick=async()=>{
     try{
@@ -926,6 +1160,226 @@ if($("toggleAppStatusBtn")){
     }catch(e){toast(friendly(e),true);}
   };
 }
+}
+
+async function renderResourceControlSection(standalone = true, targetId = "pageContent"){
+  if(!isAdmin()) return;
+  const target = $(targetId);
+  if(!target) return;
+
+  // Limites officielles de référence du forfait gratuit Spark Firestore / Firebase
+  const SPARK_FREE_LIMITS = {
+    firestoreReadsPerDay: 50000,
+    firestoreWritesPerDay: 20000,
+    firestoreDeletesPerDay: 20000,
+    firestoreStorageBytes: 1024 * 1024 * 1024 // 1 GiB
+  };
+
+  let localApproxBytes = 0;
+  try{
+    for(let i = 0; i < localStorage.length; i++){
+      const k = localStorage.key(i);
+      const v = localStorage.getItem(k) || "";
+      localApproxBytes += (k.length + v.length) * 2;
+    }
+  }catch(e){}
+
+  // Vérifie si une source de métriques serveur/Cloud Monitoring a été configurée dans configuration/resource_metrics
+  let remoteMetrics = null;
+  try{
+    const mSnap = await getDoc(doc(db, "configuration", "resource_metrics"));
+    if(mSnap.exists()) remoteMetrics = mSnap.data();
+  }catch(e){}
+
+  const readsVal = Number.isFinite(Number(remoteMetrics?.firestoreReads)) ? Number(remoteMetrics.firestoreReads) : null;
+  const writesVal = Number.isFinite(Number(remoteMetrics?.firestoreWrites)) ? Number(remoteMetrics.firestoreWrites) : null;
+  const deletesVal = Number.isFinite(Number(remoteMetrics?.firestoreDeletes)) ? Number(remoteMetrics.firestoreDeletes) : null;
+  const storageUsedBytes = Number.isFinite(Number(remoteMetrics?.storageUsedBytes)) ? Number(remoteMetrics.storageUsedBytes) : null;
+
+  const pctReads = readsVal !== null ? Math.min(100, Math.round((readsVal / SPARK_FREE_LIMITS.firestoreReadsPerDay) * 1000) / 10) : null;
+  const pctWrites = writesVal !== null ? Math.min(100, Math.round((writesVal / SPARK_FREE_LIMITS.firestoreWritesPerDay) * 1000) / 10) : null;
+  const pctDeletes = deletesVal !== null ? Math.min(100, Math.round((deletesVal / SPARK_FREE_LIMITS.firestoreDeletesPerDay) * 1000) / 10) : null;
+
+  const maxRatio = Math.max(
+    pctReads ?? 0,
+    pctWrites ?? 0,
+    pctDeletes ?? 0,
+    storageUsedBytes !== null ? (storageUsedBytes / SPARK_FREE_LIMITS.firestoreStorageBytes) * 100 : 0
+  );
+
+  let alertLevel = "Niveau normal";
+  let alertClass = "alert-normal";
+  let alertDetail = "Aucune consommation critique détectée (ou métriques serveur non renseignées).";
+  if(remoteMetrics){
+    if(maxRatio >= 85){
+      alertLevel = "Niveau critique";
+      alertClass = "alert-critique";
+      alertDetail = `Consommation proche de la limite gratuite (${maxRatio.toFixed(1)}% max). Action immédiate recommandée.`;
+    }else if(maxRatio >= 60){
+      alertLevel = "Niveau de vigilance";
+      alertClass = "alert-vigilance";
+      alertDetail = `Consommation en hausse (${maxRatio.toFixed(1)}% max du forfait gratuit). Surveillez l'activité.`;
+    }else{
+      alertLevel = "Niveau normal";
+      alertClass = "alert-normal";
+      alertDetail = `Consommation dans une zone sûre (${maxRatio.toFixed(1)}% max du forfait gratuit).`;
+    }
+  }
+
+  const fmtBytes = b => {
+    if(b === null || b === undefined || !Number.isFinite(Number(b))) return "Données indisponibles";
+    const n = Number(b);
+    if(n < 1024) return n + " o";
+    if(n < 1024 * 1024) return (n / 1024).toFixed(2) + " Ko";
+    if(n < 1024 * 1024 * 1024) return (n / (1024 * 1024)).toFixed(2) + " Mo";
+    return (n / (1024 * 1024 * 1024)).toFixed(2) + " Go";
+  };
+
+  const storageRemaining = storageUsedBytes !== null
+    ? fmtBytes(Math.max(0, SPARK_FREE_LIMITS.firestoreStorageBytes - storageUsedBytes))
+    : "Données indisponibles";
+  const storagePct = storageUsedBytes !== null
+    ? ((storageUsedBytes / SPARK_FREE_LIMITS.firestoreStorageBytes) * 100).toFixed(1) + "%"
+    : "Données indisponibles";
+
+  const sectionHtml = `
+    <div class="card" id="controleRessourcesCard" style="border:2px solid var(--bd);">
+      <div class="page-head">
+        <div>
+          <h3>🛡️ CONTRÔLE DES RESSOURCES</h3>
+          <p class="muted">Surveillance de la consommation Firebase, des quotas gratuits et maintenance contrôlée.</p>
+        </div>
+        <button class="btn danger" type="button" id="openMaintenanceBtn">🛠️ MAINTENANCE / RÉINITIALISATION</button>
+      </div>
+
+      <div class="message ${alertClass}" style="margin-bottom:14px;">
+        <strong>État d'alerte : ${esc(alertLevel)}</strong> — ${esc(alertDetail)}
+        <div style="font-size:12px;margin-top:4px;">Niveaux prévus : <b>Niveau normal</b> · <b>Niveau de vigilance</b> · <b>Niveau critique</b>.</div>
+      </div>
+
+      <h4>A. CONSOMMATION FIREBASE (Référence forfait gratuit Spark)</h4>
+      <div class="table-wrap" style="margin-bottom:14px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Service / Métrique</th>
+              <th>Valeur constatée</th>
+              <th>Limite gratuite de référence</th>
+              <th>Utilisation estimée</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Lectures Firestore</strong></td>
+              <td>${readsVal !== null ? esc(readsVal) : "Données indisponibles"}</td>
+              <td>50 000 / jour</td>
+              <td>${pctReads !== null ? esc(pctReads + "%") : "Données indisponibles"}</td>
+            </tr>
+            <tr>
+              <td><strong>Écritures Firestore</strong></td>
+              <td>${writesVal !== null ? esc(writesVal) : "Données indisponibles"}</td>
+              <td>20 000 / jour</td>
+              <td>${pctWrites !== null ? esc(pctWrites + "%") : "Données indisponibles"}</td>
+            </tr>
+            <tr>
+              <td><strong>Suppressions Firestore</strong></td>
+              <td>${deletesVal !== null ? esc(deletesVal) : "Données indisponibles"}</td>
+              <td>20 000 / jour</td>
+              <td>${pctDeletes !== null ? esc(pctDeletes + "%") : "Données indisponibles"}</td>
+            </tr>
+            <tr>
+              <td><strong>Services concernés</strong></td>
+              <td colspan="3">Cloud Firestore, Firebase Authentication, Hébergement / Google Drive / YouTube (liens externes)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4>B. STOCKAGE</h4>
+      <div class="stats-grid" style="margin-bottom:14px;">
+        <div class="stat"><small>Espace de stockage utilisé</small><strong style="font-size:18px;">${esc(fmtBytes(storageUsedBytes))}</strong></div>
+        <div class="stat"><small>Espace restant (réf. 1 GiB)</small><strong style="font-size:18px;">${esc(storageRemaining)}</strong></div>
+        <div class="stat"><small>Pourcentage utilisé</small><strong style="font-size:18px;">${esc(storagePct)}</strong></div>
+        <div class="stat"><small>Cache local navigateur (approx.)</small><strong style="font-size:18px;">${esc(fmtBytes(localApproxBytes))}</strong></div>
+      </div>
+
+      <div class="notice" style="font-size:12px;">
+        <strong>Information technique :</strong> Les métriques officielles de consommation Firestore/Stockage et les quotas gérés par Google nécessitent <strong>Google Cloud Monitoring</strong>, une <strong>API Google Cloud</strong> ou un <strong>service serveur sécurisé</strong> (avec autorisations administratives appropriées) pour alimenter le document <code>configuration/resource_metrics</code>. Aucune clé privée ou secret administratif n'est placé dans le HTML, et aucune donnée fictive n'est inventée. Firebase ne permet pas de réinitialiser arbitrairement les quotas consommés par Google depuis un bouton.
+      </div>
+
+      <div id="maintenancePanel" class="hidden" style="margin-top:14px;padding:14px;border:1px solid var(--bd);border-radius:10px;background:#f8fafc;">
+        <h4 style="margin-top:0;color:var(--b);">D. RÉINITIALISATION ET MAINTENANCE (Opérations contrôlées)</h4>
+        <p class="muted" style="font-size:13px;">
+          Aucune donnée académique (étudiants, cours, examens, notes, remises, comptes, bulletins ou documents) n'est supprimée par ces actions. Une remise à zéro d'affichage local ne réduit jamais la consommation réelle auprès de Google.
+        </p>
+        <div class="actions">
+          <button class="btn secondary" type="button" id="maintClearLocalCacheBtn">Vider le cache local de notifications (navigateur)</button>
+          <button class="btn secondary" type="button" id="maintRecalcBadgesBtn">Recalculer les indicateurs non consultés</button>
+          <button class="btn secondary" type="button" id="maintClosePanelBtn">Fermer</button>
+        </div>
+        <div id="maintenanceFeedback" style="margin-top:10px;"></div>
+      </div>
+    </div>
+  `;
+
+  if(standalone){
+    target.innerHTML = sectionHtml;
+  }else{
+    target.innerHTML = sectionHtml;
+  }
+
+  const openMaint = $("openMaintenanceBtn");
+  if(openMaint){
+    openMaint.onclick = () => {
+      const panel = $("maintenancePanel");
+      if(panel) panel.classList.toggle("hidden");
+    };
+  }
+  const closeMaint = $("maintClosePanelBtn");
+  if(closeMaint){
+    closeMaint.onclick = () => {
+      const panel = $("maintenancePanel");
+      if(panel) panel.classList.add("hidden");
+    };
+  }
+  const clearLocalBtn = $("maintClearLocalCacheBtn");
+  if(clearLocalBtn){
+    clearLocalBtn.onclick = async () => {
+      const ok = confirm("Confirmez-vous la suppression uniquement des marqueurs de consultation locaux (localStorage) de ce navigateur ? Aucune donnée Firebase ne sera supprimée.");
+      if(!ok) return;
+      try{
+        const toRemove = [];
+        for(let i = 0; i < localStorage.length; i++){
+          const k = localStorage.key(i);
+          if(k && (k.startsWith("seen_submissions_") || k.startsWith("seen_items_"))){
+            toRemove.push(k);
+          }
+        }
+        toRemove.forEach(k => localStorage.removeItem(k));
+        await updateNotificationCounts();
+        buildNavigation();
+        toast("Cache local des indicateurs nettoyé (aucune donnée métier supprimée).");
+        if($("maintenanceFeedback")){
+          $("maintenanceFeedback").innerHTML = `<div class="message success">Cache local nettoyé (${toRemove.length} clé(s)). Ceci n'affecte pas les quotas Firebase.</div>`;
+        }
+      }catch(e){
+        toast(friendly(e), true);
+      }
+    };
+  }
+  const recalcBtn = $("maintRecalcBadgesBtn");
+  if(recalcBtn){
+    recalcBtn.onclick = async () => {
+      const ok = confirm("Confirmez-vous le recalcul des indicateurs de remises et tentatives non consultées ?");
+      if(!ok) return;
+      await updateNotificationCounts();
+      buildNavigation();
+      toast("Indicateurs recalculés.");
+      if($("maintenanceFeedback")){
+        $("maintenanceFeedback").innerHTML = `<div class="message">Indicateurs mis à jour : ${notificationCounts.remises || 0} remise(s) et ${notificationCounts.examens || 0} tentative(s) non consultée(s).</div>`;
+      }
+    };
+  }
 }
 
 function canAddModule(id){
@@ -970,9 +1424,7 @@ async function renderModule(m){
       records = records.filter(a=>{
         const debut = a.dateDebut ? new Date(a.dateDebut).getTime() : 0;
         const fin = a.dateLimite ? new Date(a.dateLimite).getTime() : Infinity;
-        const cible = (a.cible || "tous").toLowerCase();
-        const matchesCible = cible==="tous" || (isStudent() && cible.includes("eleve")) || (isProfessor() && cible.includes("prof"));
-        return now >= debut && now <= fin && matchesCible;
+        return now >= debut && now <= fin && canViewAnnonce(a);
       });
     }
   }else if(m.id==="remises"){
@@ -999,6 +1451,17 @@ async function renderModule(m){
     )).docs.map(d=>({id:d.id,...d.data()}));
   }
 
+  // Enrichit les remises avec l'énoncé des questions du devoir correspondant lorsque disponible
+  let devoirsById = {};
+  if(m.id === "remises" && (isAdmin() || role === "professeur")){
+    try{
+      const devSnap = isAdmin()
+        ? await getDocs(collection(db, "devoirs"))
+        : await getDocs(query(collection(db, "devoirs"), where("professeurUid", "==", uid)));
+      devSnap.docs.forEach(d => { devoirsById[d.id] = { id: d.id, ...d.data() }; });
+    }catch(e){}
+  }
+
   if(isStudent() && m.id==="devoirs"){
     const now = Date.now();
     records = records.filter(d=>{
@@ -1017,6 +1480,14 @@ async function renderModule(m){
 
   const canAdd = canAddModule(m.id);
   const canEdit = canEditModule(m.id);
+
+  const catLabels = {
+    etudiants: "Étudiants",
+    professeurs: "Professeurs",
+    administrateurs: "Administrateurs",
+    tous: "Tous",
+    non_categorisee: "Non catégorisée (historique)"
+  };
 
   $("pageContent").innerHTML = `
     <div class="card">
@@ -1042,6 +1513,10 @@ async function renderModule(m){
               if(isStudent() && m.id==="devoirs"){
                 alreadySubmitted = studentRemises.some(sr => sr.devoirId === r.id);
               }
+              const linkedDevoir = m.id === "remises" && r.devoirId ? devoirsById[r.devoirId] : null;
+              const linkedQuestions = linkedDevoir ? parseQuestions(linkedDevoir) : [];
+              const attachments = [r.lienDocument, r.pieceJointe, r.fichierUrl].filter(Boolean);
+
               return `
                 <tr>
                   <td>
@@ -1050,14 +1525,18 @@ async function renderModule(m){
                       let val = r[k];
                       if(k==="classeId") val = nomClasseLisible(val);
                       else if(k==="professeurUid" || k==="professeurId" || k==="etudiantId") val = nomUtilisateurLisible(val);
+                      else if(k==="categorie") val = catLabels[normalizeAnnonceCategory(r)] || val;
                       return `<div><b>${esc(l)} :</b> ${
   k==="url"
     ? `<a href="${esc(r[k])}" target="_blank" rel="noopener" onclick="marquerItemConsulte('${esc(m.id)}','${esc(r.id)}')">Louvri lyen / Telechaje</a>`
     : (m.id==="remises" && k==="contenu"
-        ? formatAnswersHtml(val)
+        ? ((isAdmin() || role==="professeur")
+            ? renderQuestionAnswerPairs(linkedQuestions, r.reponses || val, attachments)
+            : formatAnswersHtml(val))
         : esc(val))
 }</div>`;
                     }).join("") || esc(r.titre||r.id)}
+                    ${m.id==="remises" && !r.contenu && (isAdmin() || role==="professeur") ? `<div style="margin-top:6px;">${renderQuestionAnswerPairs(linkedQuestions, r.reponses, attachments)}</div>` : ""}
                     ${isStudent() && m.id==="devoirs" ? `<div style="margin-top:6px;"><span class="badge ${alreadySubmitted?'':'wait'}">${alreadySubmitted?'Déjà soumis':'Non soumis'}</span></div>`:''}
                     ${isStudent() && (m.id==="documents" || m.id==="videos") && r.url ? `<div style="margin-top:8px;"><a class="btn secondary" href="${esc(r.url)}" target="_blank" rel="noopener" style="font-size:12px; text-decoration:none;">📥 Télécharger / Ouvrir</a></div>`:''}
                   </td>
@@ -1341,6 +1820,10 @@ if (k === "coursId") {
     </select>
   </div>`;
 }
+if (k === "categorie") {
+  const currentCat = r ? normalizeAnnonceCategory(r) : "tous";
+  return `<div class="field ${long?"full":""}"><label>${esc(l)} *</label><select name="categorie" required><option value="etudiants" ${currentCat==="etudiants"?"selected":""}>Étudiants</option><option value="professeurs" ${currentCat==="professeurs"?"selected":""}>Professeurs</option><option value="administrateurs" ${currentCat==="administrateurs"?"selected":""}>Administrateurs</option><option value="tous" ${currentCat==="tous"?"selected":""}>Tous</option></select></div>`;
+}
 if (k === "cible") {
   return `<div class="field ${long?"full":""}"><label>${esc(l)}</label><select name="cible"><option value="tous" ${value==="tous"?"selected":""}>Tous les utilisateurs</option><option value="professeurs" ${value==="professeurs"?"selected":""}>Professeurs uniquement</option><option value="eleves" ${value==="eleves"?"selected":""}>Élèves et étudiants uniquement</option></select></div>`;
 }
@@ -1351,6 +1834,15 @@ if(isExam)setupQuestionBuilder(parseQuestions(r||{}));
 $("dataForm").onsubmit=async e=>{
 e.preventDefault();const fd = new FormData(e.currentTarget), data = {};
 for (const [k, v] of fd.entries()) data[k] = String(v).trim();
+
+if (m.id === "annonces") {
+  if (!data.categorie) {
+    data.categorie = data.cible === "professeurs" ? "professeurs" : (data.cible === "eleves" ? "etudiants" : "tous");
+  }
+  if (!data.cible) {
+    data.cible = data.categorie === "professeurs" ? "professeurs" : (data.categorie === "etudiants" ? "eleves" : "tous");
+  }
+}
 
 if (m.id === "remises") {
 data.dateDebut = String(fd.get("dateDebut") || "").trim();
@@ -1449,14 +1941,15 @@ async function showAttempts(exam){
 const area=$("examExtra");area.innerHTML='<div class="card">Chargement des tentatives...</div>';
 try{
 const snap=await getDocs(query(collection(db,"tentatives_examens"),where("examenId","==",exam.id))),rows=snap.docs.map(d=>({id:d.id,...d.data()}));
-area.innerHTML=`<div class="card"><h3>Tentatives — ${esc(exam.titre)}</h3><div class="table-wrap"><table><thead><tr><th>Élève</th><th>Réponses remises</th><th>Note</th><th>Statut</th><th>Action</th></tr></thead><tbody>${rows.map(a=>`<tr><td>${esc(nomUtilisateurLisible(a.etudiantId)||a.etudiantEmail)}</td><td>${formatAnswersHtml(a.reponses)}</td><td>${Number(a.noteObtenue||0)}/ ${Number(a.noteMax||exam.noteMax||0)}</td><td>${esc(a.statut)}</td><td>${a.statut==="termine"&&a.correctionManuelle?`<button class="btn primary" data-grade="${esc(a.id)}">Corriger</button>`:"—"}</td></tr>`).join("")||'<tr><td colspan="5">Aucune tentative.</td></tr>'}</tbody></table></div><div id="gradeArea"></div></div>`;
+const qs = parseQuestions(exam);
+area.innerHTML=`<div class="card"><h3>Tentatives — ${esc(exam.titre)}</h3><div class="table-wrap"><table><thead><tr><th>Élève</th><th>Questions et réponses</th><th>Note</th><th>Statut</th><th>Action</th></tr></thead><tbody>${rows.map(a=>`<tr><td>${esc(nomUtilisateurLisible(a.etudiantId)||a.etudiantEmail)}</td><td>${renderQuestionAnswerPairs(qs, a.reponses)}</td><td>${Number(a.noteObtenue||0)}/ ${Number(a.noteMax||exam.noteMax||0)}</td><td>${esc(a.statut)}</td><td>${a.statut==="termine"&&a.correctionManuelle?`<button class="btn primary" data-grade="${esc(a.id)}">Corriger</button>`:"—"}</td></tr>`).join("")||'<tr><td colspan="5">Aucune tentative.</td></tr>'}</tbody></table></div><div id="gradeArea"></div></div>`;
 area.querySelectorAll("[data-grade]").forEach(b=>b.onclick=()=>gradeAttempt(rows.find(a=>a.id===b.dataset.grade),exam))
 }catch(e){area.innerHTML=`<div class="notice">${esc(friendly(e))}</div>`}
 }
 
 async function gradeAttempt(a,exam){
 const qs=parseQuestions(exam),answers=a.reponses||{},indices=qs.map((q,i)=>q.type==="ecrit"?i:-1).filter(i=>i>=0),area=$("gradeArea");
-area.innerHTML=`<h3>Correction des questions ouvertes</h3><form id="gradeForm">${indices.map(i=>`<div class="exam-question"><h4>${esc(qs[i].question)}</h4><p><b>Réponse :</b><br>${esc(answers[i]||"Aucune réponse")}</p><label>Note (maximum ${Number(qs[i].points)||1})</label><input type="number" name="g${i}" min="0" max="${Number(qs[i].points)||1}" step="0.5" value="${Number((a.notesEcrites||{})[i]||0)}" required></div>`).join("")}<div class="field"><label>Commentaire</label><textarea name="commentaire">${esc(a.commentaire||"")}</textarea></div><button class="btn primary">Enregistrer la correction</button></form>`;
+area.innerHTML=`<h3>Correction des questions ouvertes</h3><form id="gradeForm">${indices.map(i=>`<div class="exam-question"><h4>Question ${i+1} : ${esc(qs[i].question)}</h4><p><b>RÉPONSE DE L'ÉTUDIANT :</b><br>${esc(answers[i]||"Aucune réponse")}</p><label>Note (maximum ${Number(qs[i].points)||1})</label><input type="number" name="g${i}" min="0" max="${Number(qs[i].points)||1}" step="0.5" value="${Number((a.notesEcrites||{})[i]||0)}" required></div>`).join("")}<div class="field"><label>Commentaire</label><textarea name="commentaire">${esc(a.commentaire||"")}</textarea></div><button class="btn primary">Enregistrer la correction</button></form>`;
 $("gradeForm").onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.currentTarget),notes={};let score=0;for(const i of indices){const n=Number(fd.get("g"+i));notes[i]=n;score+=n}
 try{const noteQCM=Number(a.noteQCM||0),noteObtenue=noteQCM+score,max=qs.reduce((s,q)=>s+Number(q.points||1),0);await updateDoc(doc(db,"tentatives_examens",a.id),{notesEcrites:notes,noteEcrite:score,noteObtenue,noteMax:max,commentaire:String(fd.get("commentaire")||""),correctionManuelle:false,corrigePar:currentUser.uid,dateCorrection:stamp(),updatedAt:stamp()});toast("Correction enregistrée.");await showAttempts(exam)}catch(err){toast(friendly(err),true)}
 }
@@ -1612,6 +2105,10 @@ notes = notes.filter(n => {
             </p>
 
             <div class="course-text" id="noteText${esc(n.id)}">${esc(n.contenu || "")}</div>
+
+            ${n.audioDriveUrl ? renderDriveAudioBlock(n.audioDriveUrl) : ""}
+
+            ${n.youtubeUrl ? renderYouTubeBlock(n.youtubeUrl) : ""}
 
             ${photosArr.map((p,pIdx) => `
               <div style="margin:12px 0;text-align:center;">
@@ -1824,6 +2321,22 @@ ${matieresDisponibles.map(mat => `<option value="${esc(mat.id)}" ${n?.matiereId 
 <div class="form-grid">
 
 <div class="field">
+<label>Lien audio Google Drive</label>
+<input type="url" name="audioDriveUrl" value="${esc(n?.audioDriveUrl || "")}" placeholder="https://drive.google.com/file/d/.../view">
+<small class="muted">Facultatif et indépendant. Conserve les autorisations du fichier Google Drive.</small>
+</div>
+
+<div class="field">
+<label>Lien vidéo YouTube</label>
+<input type="url" name="youtubeUrl" value="${esc(n?.youtubeUrl || "")}" placeholder="https://www.youtube.com/watch?v=... ou https://youtu.be/...">
+<small class="muted">Facultatif et indépendant. Liens YouTube classiques ou youtu.be.</small>
+</div>
+
+</div>
+
+<div class="form-grid">
+
+<div class="field">
 <label>Date de début de disponibilité</label>
 <input type="datetime-local" name="dateDebut" value="${esc(n?.dateDebut ? String(n.dateDebut).slice(0,16) : "")}">
 </div>
@@ -1871,6 +2384,8 @@ const fd = new FormData(e.currentTarget);
 
 const dateDebut = String(fd.get("dateDebut") || "").trim();
 const dateLimite = String(fd.get("dateLimite") || "").trim();
+const audioDriveUrl = String(fd.get("audioDriveUrl") || "").trim();
+const youtubeUrl = String(fd.get("youtubeUrl") || "").trim();
 
 const liensBruts = String(fd.get("photosLiens") || "").trim();
 
@@ -1882,11 +2397,13 @@ const data = {
   classeId: String(fd.get("classeId") || "").trim(),
   matiereId: String(fd.get("matiereId") || "").trim(),
   contenu: String(fd.get("contenu") || "").trim(),
+  audioDriveUrl: audioDriveUrl,
+  youtubeUrl: youtubeUrl,
   dateDebut: dateDebut,
   dateLimite: dateLimite,
   photosData: selectedPhotos,
   photosLiens: photosLiens,
-  professeurUid: currentUser.uid,
+  professeurUid: n?.professeurUid || currentUser.uid,
   updatedAt: stamp()
 };
 if (!data.titre || !data.classeId) {
@@ -2017,6 +2534,18 @@ function drawSchedulePage(page){
   const isCourse=page==="horaire_cours",title=isCourse?"Horaires des cours":"Horaires des examens" , state=window.cflpScheduleState[page], cache=window.cflpScheduleCache[page];
   if(!cache)return;
   let records=[...cache.records];
+  if(isStudent()){
+    const cl = String(currentProfile?.classeId || "");
+    records = records.filter(r => cl && String(r.classeId || "") === cl);
+  }else if(isProfessor() && !isAdmin()){
+    const uid = currentUser?.uid || "";
+    const assignedClassIds = Array.isArray(currentProfile?.classIds) ? currentProfile.classIds.map(String) : [];
+    records = records.filter(r => {
+      const matchTeacher = String(r.professeurUid || "") === uid || String(r.professeurId || "") === uid;
+      const matchClass = assignedClassIds.length > 0 && assignedClassIds.includes(String(r.classeId || ""));
+      return matchTeacher || matchClass;
+    });
+  }
   const canCreate = isAdmin();
   $("pageContent").innerHTML=`<div class="card"><div class="page-head"><div><h3>${isCourse?"🗓️":"📝"} ${esc(title)}</h3></div>${canCreate?'<button class="btn primary" id="scheduleAdd">＋ Ajouter un emploi du temps</button>':""}</div><div class="actions" style="margin-bottom:14px"><button class="btn ${state.view==="table"?"primary":"secondary"}" id="scheduleTableView">Tableau</button><button class="btn ${state.view==="calendar"?"primary":"secondary"}" id="scheduleCalendarView">Calendrier</button></div><div id="scheduleFormArea"></div><div id="scheduleDisplay"></div></div>`;
   if($("scheduleAdd")) $("scheduleAdd").onclick=()=>scheduleOpenForm(page,null);
@@ -2086,12 +2615,15 @@ function drawSchedulePage(page){
 
 async function scheduleOpenForm(page,record){
   const isCourse=page==="horaire_cours", cache=window.cflpScheduleCache[page], area=$("scheduleFormArea");
-  area.innerHTML=`<div class="card" style="border:2px solid var(--bd)"><h3>${record?"Modifier":"Créer"} un emploi du temps</h3><form id="scheduleForm"><div class="form-grid"><div class="field full"><label>Titre *</label><input name="titre" value="${esc(record?.titre||"")}" required></div><div class="field"><label>Classe *</label><select name="classeId" required><option value="">Choisir une classe</option>${cache.classes.map(c=>`<option value="${esc(c.id||c.code)}" ${record?.classeId===c.id||record?.classeId===c.code?"selected":""}>${esc(c.nom||c.code||c.id)}</option>`)}</select></div><div class="field"><label>Matière</label><select name="matiereId"><option value="">Choisir une matière</option>${cache.matieres.map(m=>`<option value="${esc(m.id||m.code)}" ${record?.matiereId===m.id||record?.matiereId===m.code?"selected":""}>${esc(m.nom||m.code||m.id)}</option>`)}</select></div><div class="field"><label>Date *</label><input name="date" type="date" value="${esc(record?.date||"")}" required></div><div class="field"><label>Heure de début *</label><input name="heureDebut" type="time" value="${esc(record?.heureDebut||"")}" required></div><div class="field"><label>Heure de fin *</label><input name="heureFin" type="time" value="${esc(record?.heureFin||"")}" required></div><div class="field full"><label>Salle</label><input name="salle" value="${esc(record?.salle||"")}"></div></div><div class="actions"><button type="submit" class="btn primary">Enregistrer</button><button type="button" class="btn secondary" id="scheduleCancel">Annuler</button></div></form></div>`;
+  const teachersList = cache.teachers || [];
+  const selectedTeacher = record?.professeurUid || record?.professeurId || "";
+  area.innerHTML=`<div class="card" style="border:2px solid var(--bd)"><h3>${record?"Modifier":"Créer"} un emploi du temps</h3><form id="scheduleForm"><div class="form-grid"><div class="field full"><label>Titre *</label><input name="titre" value="${esc(record?.titre||"")}" required></div><div class="field"><label>Choisir le professeur *</label><select name="professeurUid" required><option value="">-- Choisir le professeur --</option>${teachersList.map(t=>{const label=[t.nom,t.prenom].filter(Boolean).join(" ")||t.email||t.id;return`<option value="${esc(t.id)}" ${selectedTeacher===t.id?"selected":""}>${esc(label)}</option>`}).join("")}</select></div><div class="field"><label>Choisir la classe concernée *</label><select name="classeId" required><option value="">-- Choisir la classe concernée --</option>${cache.classes.map(c=>`<option value="${esc(c.id||c.code)}" ${record?.classeId===c.id||record?.classeId===c.code?"selected":""}>${esc(c.nom||c.code||c.id)}</option>`)}</select></div><div class="field"><label>Matière</label><select name="matiereId"><option value="">Choisir une matière</option>${cache.matieres.map(m=>`<option value="${esc(m.id||m.code)}" ${record?.matiereId===m.id||record?.matiereId===m.code?"selected":""}>${esc(m.nom||m.code||m.id)}</option>`)}</select></div><div class="field"><label>Date *</label><input name="date" type="date" value="${esc(record?.date||"")}" required></div><div class="field"><label>Heure de début *</label><input name="heureDebut" type="time" value="${esc(record?.heureDebut||"")}" required></div><div class="field"><label>Heure de fin *</label><input name="heureFin" type="time" value="${esc(record?.heureFin||"")}" required></div><div class="field"><label>Salle</label><input name="salle" value="${esc(record?.salle||"")}"></div></div><div class="actions"><button type="submit" class="btn primary">Enregistrer</button><button type="button" class="btn secondary" id="scheduleCancel">Annuler</button></div></form></div>`;
   $("scheduleCancel").onclick=()=>area.innerHTML="";
   $("scheduleForm").onsubmit=async e=>{
     e.preventDefault();
     const fd=new FormData(e.currentTarget);
-    const data={titre:String(fd.get("titre")||"").trim(),classeId:String(fd.get("classeId")||"").trim(),matiereId:String(fd.get("matiereId")||"").trim(),professeurUid:currentUser.uid,date:String(fd.get("date")||"").trim(),heureDebut:String(fd.get("heureDebut")||"").trim(),heureFin:String(fd.get("heureFin")||"").trim(),salle:String(fd.get("salle")||"").trim(),updatedAt:stamp()};
+    const chosenTeacherId=String(fd.get("professeurUid")||"").trim()||currentUser.uid;
+    const data={titre:String(fd.get("titre")||"").trim(),classeId:String(fd.get("classeId")||"").trim(),matiereId:String(fd.get("matiereId")||"").trim(),professeurUid:chosenTeacherId,date:String(fd.get("date")||"").trim(),heureDebut:String(fd.get("heureDebut")||"").trim(),heureFin:String(fd.get("heureFin")||"").trim(),salle:String(fd.get("salle")||"").trim(),updatedAt:stamp()};
     const colName=isCourse?"horaires_cours":"horaires_examens";
     if(record) await updateDoc(doc(db,colName,record.id),data); else { data.createdAt=stamp(); await addDoc(collection(db,colName),data); }
     toast("Emploi du temps enregistré.");await renderSchedule(page);
