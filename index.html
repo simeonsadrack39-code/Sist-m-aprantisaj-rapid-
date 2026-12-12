@@ -3102,56 +3102,41 @@ async function renderBackup(){
 }
 
 
-window.addEventListener("beforeinstallprompt", (event) => {
-  event.preventDefault();
-  installPrompt = event;
-
-  const btn = $("installBtn");
-  if (btn) {
-    btn.disabled = false;
-    btn.textContent = "📲 Installer l'application";
-  }
-});
 
 $("installBtn").addEventListener("click", async () => {
   const btn = $("installBtn");
 
-  if (
+  const dejaInstalle =
     window.matchMedia("(display-mode: standalone)").matches ||
-    window.navigator.standalone === true
-  ) {
+    window.navigator.standalone === true;
+
+  if (dejaInstalle) {
+    btn.textContent = "✓ Application installée";
+    btn.disabled = true;
     toast("L'application est déjà installée !");
     return;
   }
 
-  if (!installPrompt) {
-    alert(
-      "L'installation directe n'est pas encore disponible.\n\n" +
-      "Vérifiez que le site est publié en HTTPS, que manifest.json est valide " +
-      "et que le navigateur propose l'installation.\n\n" +
-      "Vous pouvez aussi utiliser le menu ⋮ de Chrome."
-    );
+  if (installPrompt) {
+    try {
+      const evenement = installPrompt;
+      await evenement.prompt();
+      const resultat = await evenement.userChoice;
+      installPrompt = null;
+
+      if (resultat.outcome === "accepted") {
+        btn.textContent = "✓ Installation lancée";
+      }
+    } catch (erreur) {
+      console.error("Erreur installation :", erreur);
+      toast("Impossible de lancer l'installation.", true);
+    }
     return;
   }
 
-  const promptEvent = installPrompt;
-  installPrompt = null;
-
-  try {
-    await promptEvent.prompt();
-    const result = await promptEvent.userChoice;
-
-    if (result.outcome === "accepted") {
-      btn.textContent = "✓ Application installée";
-      toast("Application installée avec succès !");
-    } else {
-      btn.textContent = "📲 Installer l'application";
-    }
-  } catch (error) {
-    console.error("Erreur installation PWA :", error);
-    toast("Impossible de lancer l'installation.", true);
-  }
+  toast("Ouvrez le menu ⋮ de Chrome pour installer l'application.");
 });
+
 
 window.addEventListener("appinstalled", () => {
   installPrompt = null;
