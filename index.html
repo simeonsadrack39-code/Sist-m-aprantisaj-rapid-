@@ -3101,39 +3101,82 @@ async function renderBackup(){
   }
 }
 
-window.addEventListener("beforeinstallprompt",e=>{
-  e.preventDefault();installPrompt=e;$("installBtn").textContent="📲 Installer";$("installBtn").disabled=false;
-});
-$("installBtn").addEventListener("click",async()=>{
-  if(installPrompt){
-    try{
-      await installPrompt.prompt();
-      const res=await installPrompt.userChoice;
-      if(res.outcome==='accepted'){toast("Application installée avec succès !");}
-      installPrompt=null;
-    }catch(e){}
-    return;
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  installPrompt = event;
+
+  const btn = $("installBtn");
+  if (btn) {
+    btn.disabled = false;
+    btn.textContent = "📲 Installer l'application";
   }
-  if(window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone){
+});
+
+$("installBtn").addEventListener("click", async () => {
+  const btn = $("installBtn");
+
+  if (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true
+  ) {
     toast("L'application est déjà installée !");
     return;
   }
-  const ua = navigator.userAgent || navigator.vendor || window.opera;
-  if(/iPad|iPhone|iPod/.test(ua) && !window.MSStream){
-    alert("Pour installer Institution Nouvelle Leonard de Vinci  sur votre iPhone or iPad :\n\n1. Appuyez sur le bouton de partage.\n2. Sélectionnez « Sur l'écran d'accueil ».");
-  } else {
-    alert("Pour installer Institution Nouvelle Leonard de Vinci :\n\n1. Ouvrez le menu ⋮ de votre navigateur.\n2. Sélectionnez « Installer l'application » ou « Ajouter à l'écran d'accueil ».");
+
+  if (!installPrompt) {
+    alert(
+      "L'installation directe n'est pas encore disponible.\n\n" +
+      "Vérifiez que le site est publié en HTTPS, que manifest.json est valide " +
+      "et que le navigateur propose l'installation.\n\n" +
+      "Vous pouvez aussi utiliser le menu ⋮ de Chrome."
+    );
+    return;
+  }
+
+  const promptEvent = installPrompt;
+  installPrompt = null;
+
+  try {
+    await promptEvent.prompt();
+    const result = await promptEvent.userChoice;
+
+    if (result.outcome === "accepted") {
+      btn.textContent = "✓ Application installée";
+      toast("Application installée avec succès !");
+    } else {
+      btn.textContent = "📲 Installer l'application";
+    }
+  } catch (error) {
+    console.error("Erreur installation PWA :", error);
+    toast("Impossible de lancer l'installation.", true);
   }
 });
 
-window.addEventListener('appinstalled',()=>{
-  installPrompt=null;
+window.addEventListener("appinstalled", () => {
+  installPrompt = null;
+
+  const btn = $("installBtn");
+  if (btn) btn.textContent = "✓ Application installée";
+
   toast("Application installée avec succès !");
 });
 
-if("serviceWorker" in navigator){
-  window.addEventListener("load",async()=>{try{await navigator.serviceWorker.register("./sw.js");}catch(e){}});
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", async () => {
+    try {
+      const registration =
+        await navigator.serviceWorker.register("./sw.js");
+
+      await registration.update();
+
+      console.log("Service Worker enregistré correctement.");
+    } catch (error) {
+      console.error("Erreur Service Worker :", error);
+    }
+  });
 }
+
 </script>
 </body>
 </html>
