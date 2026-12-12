@@ -1,6 +1,6 @@
 {
-  "name": "Sistèm Aprantisaj",
-  "short_name": "Aprantisaj",
+  "name": "Institution Nouvelle Leonard de Vinci",
+  "short_name": "INLV"
   "description": "Platfòm aprantisaj sou entènèt",
   "start_url": "./index.html",
   "scope": "./",
