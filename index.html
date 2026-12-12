@@ -868,11 +868,10 @@ async function updateNotificationCounts(){
 
       const unseenRemises = remDocs
         .map(d => ({ id: d.id, ...d.data() }))
-        .filter(r => (r.statut === "soumis" || r.dateRemise || r.contenu !== undefined) && !seenMap["remise_" + d.id]);
-
+        .filter(r => (r.statut === "soumis" || r.dateRemise || r.contenu !== undefined) && !seenMap["remise_" + r.id]);
       const unseenAttempts = attDocs
         .map(d => ({ id: d.id, ...d.data() }))
-        .filter(a => a.statut === "termine" && !seenMap["attempt_" + d.id]);
+        .filter(a => a.statut === "termine" && !seenMap["attempt_" + a.id]);
 
       window.__unseenRemiseIds = unseenRemises.map(x => x.id);
       window.__unseenAttemptIds = unseenAttempts.map(x => x.id);
@@ -1084,7 +1083,7 @@ try {
     return now >= debut && now <= fin && canViewAnnonce(a);
   });
 
-  if(activeAnnonces. > 0){
+  if(activeAnnonces.length > 0){
     html+=`<div class="card" style="border:1px solid var(--b); background:#f0f6ff; margin-bottom:16px;">
       <h3 style="color:var(--b)">📢 Annonces récentes</h3>
       ${activeAnnonces.map(a=>`
