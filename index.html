@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#2563eb">
-<meta name="description" content="Centre de formation Le pédagogue - Plateforme éducative en ligne">
-<title>Système d’apprentissage</title>
+<meta name="description" content="Institution Nouvelle Leonard de Vinci - Plateforme éducative en ligne">
+<title>Institution Nouvelle Leonard de Vinci</title>
 <link rel="manifest" href="./manifest.json">
 <style>
 :root{--b:#2563eb;--b2:#1d4ed8;--bg:#f4f7fb;--bd:#dbe3ef;--txt:#0f172a;--mut:#64748b;--green:#16a34a;--red:#dc2626}
@@ -99,7 +99,7 @@ padding: 7px 8px;
 <section id="authScreen">
 <div class="auth-card">
 <div class="logo">📚</div>
-<h1>Système d’apprentissage</h1>
+<h1>Institution Nouvelle Leonard de Vinci</h1>
 <p>Plateforme d'apprentissage en ligne</p>
 <div id="authMessage"></div>
 <form id="loginForm">
@@ -172,7 +172,7 @@ padding: 7px 8px;
 
 <section id="app" class="hidden">
 <header class="topbar">
-<div class="brand">📚 Système d’apprentissage</div>
+<div class="brand">📚 Institution Nouvelle Leonard de Vinci</div>
 <div class="top-actions"><span id="userInfo" class="user-info"></span><button id="installBtn" class="btn secondary">📲 Installer</button><button id="logoutBtn" class="btn danger">Se déconnecter</button></div>
 </header>
 <div class="layout">
@@ -194,7 +194,7 @@ padding: 7px 8px;
       💬 Contacter l’administration sur WhatsApp
     </a>
   </div>
-  <div style="margin-top:10px;">Système d’apprentissage · Espace académique</div>
+<div style="margin-top:10px;">Institution Nouvelle Leonard de Vinci · Espace académique</div>
 </footer>
 </main>
 </div>
@@ -1061,8 +1061,8 @@ $("pageContent").innerHTML='<div class="card"><b>Erreur de navigation :</b> '+es
 window.goPage=p=>openPage(p);
 
 function contacterAdministration() {
-const numero = "50955787291";
-const message = "Bonjour, je vous contacte depuis l’application Système d’apprentissage.";
+const numero = "50937749526";
+const message = "Bonjour, je vous contacte depuis l’application Institution Nouvelle Leonard de Vinci.";
 const url = "https://wa.me/" + numero + "?text=" + encodeURIComponent(message);
 window.open(url, "_blank");
 }
@@ -1084,7 +1084,7 @@ try {
     return now >= debut && now <= fin && canViewAnnonce(a);
   });
 
-  if(activeAnnonces.length > 0){
+  if(activeAnnonces. > 0){
     html+=`<div class="card" style="border:1px solid var(--b); background:#f0f6ff; margin-bottom:16px;">
       <h3 style="color:var(--b)">📢 Annonces récentes</h3>
       ${activeAnnonces.map(a=>`
@@ -2452,7 +2452,7 @@ async function renderBulletin(){
     const rows=snap.docs.map(d=>({id:d.id,...d.data()}));
     if(rows.length===0){$("pageContent").innerHTML='<div class="card"><h3>🎓 Mon bulletin</h3><div class="notice">Aucun bulletin publié pour le moment.</div></div>';return;}
     const bulletin=rows[0], studentName=[currentProfile.prenom,currentProfile.nom].filter(Boolean).join(" ")||currentUser.email;
-    $("pageContent").innerHTML=`<div class="card"><div class="page-head"><div><h3>🎓 Bulletin (${esc(bulletin.periode)})</h3><p class="muted">Classe : ${esc(nomClasseLisible(bulletin.classeId))}</p></div><button id="printBulletinBtn" class="btn primary">📄 Imprimer / PDF</button></div><div id="printArea"><div class="notice"><b>Centre de formation Le pédagogue</b><br>Bulletin officiel</div><p><b>Élève :</b> ${esc(studentName)}</p><p><b>Moyenne générale :</b> <strong>${esc(bulletin.moyenne||"—")} / 20</strong></p><p><b>Appréciation :</b> ${esc(bulletin.appreciation||"—")}</p></div></div>`;
+    $("pageContent").innerHTML=`<div class="card"><div class="page-head"><div><h3>🎓 Bulletin (${esc(bulletin.periode)})</h3><p class="muted">Classe : ${esc(nomClasseLisible(bulletin.classeId))}</p></div><button id="printBulletinBtn" class="btn primary">📄 Imprimer / PDF</button></div><div id="printArea"><div class="notice"><b>Institution Nouvelle Leonard de Vinci</b><br>Bulletin officiel</div><p><b>Élève :</b> ${esc(studentName)}</p><p><b>Moyenne générale :</b> <strong>${esc(bulletin.moyenne||"—")} / 20</strong></p><p><b>Appréciation :</b> ${esc(bulletin.appreciation||"—")}</p></div></div>`;
     $("printBulletinBtn").onclick=()=>{
       const w=window.open("","_blank");
       if(!w)return;
@@ -3120,9 +3120,9 @@ $("installBtn").addEventListener("click",async()=>{
   }
   const ua = navigator.userAgent || navigator.vendor || window.opera;
   if(/iPad|iPhone|iPod/.test(ua) && !window.MSStream){
-    alert("Pour installer Centre de formation Le pédagogue sur votre iPhone or iPad :\n\n1. Appuyez sur le bouton de partage.\n2. Sélectionnez « Sur l'écran d'accueil ».");
+    alert("Pour installer Institution Nouvelle Leonard de Vinci  sur votre iPhone or iPad :\n\n1. Appuyez sur le bouton de partage.\n2. Sélectionnez « Sur l'écran d'accueil ».");
   } else {
-    alert("Pour installer Centre de formation Le pédagogue :\n\n1. Ouvrez le menu ⋮ de votre navigateur.\n2. Sélectionnez « Installer l'application » ou « Ajouter à l'écran d'accueil ».");
+    alert("Pour installer Institution Nouvelle Leonard de Vinci :\n\n1. Ouvrez le menu ⋮ de votre navigateur.\n2. Sélectionnez « Installer l'application » ou « Ajouter à l'écran d'accueil ».");
   }
 });
 
