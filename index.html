@@ -2043,7 +2043,7 @@ $("backExams").onclick=()=>openPage("examens")
   if($("submitExam"))$("submitExam").disabled=false;
   toast("Erreur : "+(e.code || e.message || String(e)),true);
 }
-
+  }
 async function compressPhoto(file){
 if(!file||!file.type.startsWith("image/"))throw Error("Veuillez choisir une image valide.");
 if(file.size>12*1024*1024)throw Error("L'image est trop grande.");
