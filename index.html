@@ -1443,11 +1443,14 @@ async function renderModule(m){
         return now >= debut && now <= fin;
       });
     }else if(role==="professeur"){
-      records = (await getDocs(query(
-  collection(db,m.collection),
-  where("createdByUid","==",uid)
-))).docs.map(d=>({id:d.id,...d.data()}));
-records = records.filter(r => r.adminOnly !== true && r.type !== "administration");
+      const [byUidSnap, byIdSnap] = await Promise.all([
+        getDocs(query(collection(db,m.collection),where("professeurUid","==",uid))),
+        getDocs(query(collection(db,m.collection),where("professeurId","==",uid)))
+      ]);
+      const mergedMap = new Map();
+      byUidSnap.docs.forEach(d => mergedMap.set(d.id, {id:d.id,...d.data()}));
+      byIdSnap.docs.forEach(d => mergedMap.set(d.id, {id:d.id,...d.data()}));
+      records = Array.from(mergedMap.values()).filter(r => r.adminOnly !== true && r.type !== "administration");
     }
   }else if(m.id==="annonces"){
     records = (await getDocs(collection(db,m.collection))).docs.map(d=>({id:d.id,...d.data()}));
@@ -2083,12 +2086,16 @@ async function renderNotesCours(){
   let notes = [];
 
   if(isAdmin()){
-    notes = (await getDocs(collection(db,"notes_cours")))
+    notes = (await getDocs(collection(db,"notes_cours"))).docs.map(d => ({id:d.id,...d.data()}));
 } else if(teacher){
-  notes = (await getDocs(query(
-    collection(db,"notes_cours"),
-    where("createdByUid","==",currentUser.uid)
-  ))).docs.map(d => ({id:d.id,...d.data()}));
+  const [byUidSnap, byIdSnap] = await Promise.all([
+    getDocs(query(collection(db,"notes_cours"),where("professeurUid","==",currentUser.uid))),
+    getDocs(query(collection(db,"notes_cours"),where("professeurId","==",currentUser.uid)))
+  ]);
+  const mergedMap = new Map();
+  byUidSnap.docs.forEach(d => mergedMap.set(d.id, {id:d.id,...d.data()}));
+  byIdSnap.docs.forEach(d => mergedMap.set(d.id, {id:d.id,...d.data()}));
+  notes = Array.from(mergedMap.values());
 
   } else {
     const cl = currentProfile?.classeId;
@@ -2228,7 +2235,7 @@ notes = notes.filter(n => {
               <button class="btn secondary" data-copy-note="${esc(n.id)}">
               </button>
 
-              ${teacher && (isAdmin() || n.professeurUid === currentUser?.uid) ? `
+              ${teacher && (isAdmin() || n.professeurUid === currentUser?.uid || n.professeurId === currentUser?.uid) ? `
                 <button class="btn secondary" data-edit-note="${esc(n.id)}">Modifier</button>
                 <button class="btn danger" data-del-note="${esc(n.id)}">Supprimer</button>
               ` : ""}
@@ -2443,6 +2450,7 @@ const data = {
   photosData: selectedPhotos,
   photosLiens: photosLiens,
   professeurUid: n?.professeurUid || currentUser.uid,
+  professeurId: n?.professeurId || currentUser.uid,
   updatedAt: stamp()
 };
 if (!data.titre || !data.classeId) {
