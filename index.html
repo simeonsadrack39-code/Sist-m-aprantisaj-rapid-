@@ -360,61 +360,88 @@ function parseAnswersObject(value){
   return data;
 }
 
+
 function renderQuestionAnswerPairs(questionsList, answersValue, attachmentsList = []){
   const qs = Array.isArray(questionsList) ? questionsList : [];
   const parsedObj = parseAnswersObject(answersValue);
 
   let html = "";
+
   if(qs.length > 0){
     html += qs.map((q, idx) => {
       const qNum = idx + 1;
       const qText = q?.question ?? q?.texte ?? q?.enonce ?? `Question ${qNum}`;
-      let ansText = "Aucune réponse enregistrée.";
-      if(parsedObj){
-        const rawAns = parsedObj[String(idx)] ?? parsedObj[idx] ?? parsedObj[`q${idx}`] ?? parsedObj[String(qNum)];
-        if(rawAns !== undefined && rawAns !== null && String(rawAns).trim() !== ""){
-          ansText = Array.isArray(rawAns) ? rawAns.join(", ") : String(rawAns);
-        }
-      }else if(typeof answersValue === "string" && answersValue.trim() !== "" && qs.length === 1){
-        ansText = answersValue.trim();
+
+      const rawAns = parsedObj
+        ? (parsedObj[String(idx)] ?? parsedObj[idx] ?? parsedObj[`q${idx}`] ?? parsedObj[String(qNum)])
+        : undefined;
+
+      const ansText = rawAns === undefined || rawAns === null || String(rawAns).trim() === ""
+        ? "Aucune réponse enregistrée."
+        : Array.isArray(rawAns) ? rawAns.join(", ") : String(rawAns);
+
+      let optionsHtml = "";
+
+      if(q.type === "qcm" && Array.isArray(q.options)){
+        optionsHtml = `
+          <div style="margin:8px 0;">
+            <b>CHOIX PROPOSÉS :</b>
+            ${q.options.map((opt, i) => {
+              const optionText = typeof opt === "object"
+                ? (opt.label ?? opt.text ?? opt.value ?? "")
+                : opt;
+              const selected = String(optionText).trim().toLowerCase() === String(ansText).trim().toLowerCase();
+
+              return `
+                <div style="padding:6px;margin:4px 0;border:1px solid ${selected ? '#16a34a' : '#ddd'};border-radius:6px;background:${selected ? '#dcfce7' : 'transparent'};">
+                  ${String.fromCharCode(65+i)}. ${esc(optionText)}
+                  ${selected ? '<strong> — CHOIX DE L’ÉTUDIANT</strong>' : ''}
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
       }
+
       return `
-        <div class="qa-pair">
-          <div class="qa-q">QUESTION ${qNum} : ${esc(qText)}</div>
-          <div class="qa-a"><strong>RÉPONSE DE L'ÉTUDIANT :</strong> ${esc(ansText)}</div>
+        <div class="qa-pair" style="margin-bottom:14px;padding:10px;border:1px solid #ddd;border-radius:8px;">
+          <div class="qa-q"><strong>QUESTION ${qNum} :</strong> ${esc(qText)}</div>
+          ${optionsHtml}
+          <div class="qa-a" style="margin-top:8px;">
+            <strong>RÉPONSE DE L'ÉTUDIANT :</strong> ${esc(ansText)}
+          </div>
         </div>
       `;
     }).join("");
   }else if(parsedObj){
-    const keys = Object.keys(parsedObj).sort((a, b) => {
-      const na = Number(a), nb = Number(b);
-      if(Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
-      return a.localeCompare(b);
-    });
-    html += keys.map((k, idx) => {
-      const num = Number.isFinite(Number(k)) ? Number(k) + 1 : idx + 1;
+    const keys = Object.keys(parsedObj).sort((a,b) => Number(a)-Number(b));
+
+    html += keys.map((k,idx) => {
       const val = parsedObj[k];
-      const ansText = (val === undefined || val === null || String(val).trim() === "")
+      const ansText = val === undefined || val === null || String(val).trim() === ""
         ? "Aucune réponse enregistrée."
-        : (Array.isArray(val) ? val.join(", ") : String(val));
+        : Array.isArray(val) ? val.join(", ") : String(val);
+
       return `
         <div class="qa-pair">
-          <div class="qa-q">QUESTION ${num} : (Énoncé non joint à cette remise)</div>
+          <div class="qa-q">QUESTION ${idx+1} : Énoncé non joint à cette remise</div>
           <div class="qa-a"><strong>RÉPONSE DE L'ÉTUDIANT :</strong> ${esc(ansText)}</div>
         </div>
       `;
     }).join("");
   }else{
-    return formatAnswersHtml(answersValue);
+    html += formatAnswersHtml(answersValue);
   }
 
   const validAttachments = (Array.isArray(attachmentsList) ? attachmentsList : []).filter(Boolean);
+
   if(validAttachments.length > 0){
     html += `<div style="margin-top:8px;"><b>Pièces jointes :</b> ${validAttachments.map(link => `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(link)}</a>`).join(" · ")}</div>`;
   }
 
   return html;
 }
+
 
 function formatAnswersHtml(value){
 if(value===null||value===undefined||value===""){
@@ -1011,7 +1038,7 @@ if(!approved()) return;
 
 if(!isAdmin() && !(currentProfile?.role==="professeur" ? teacherPages : studentPages).includes(page)){
 toast("Accès non autorisé.",true);
-return;
+return; 
 }
 
 try{
@@ -1414,8 +1441,11 @@ async function renderModule(m){
         return now >= debut && now <= fin;
       });
     }else if(role==="professeur"){
-      records = (await getDocs(query(collection(db,m.collection),where("professeurUid","==",uid)))).docs.map(d=>({id:d.id,...d.data()}));
-      records = records.filter(r => r.adminOnly !== true && r.type !== "administration");
+      records = (await getDocs(query(
+  collection(db,m.collection),
+  where("createdByUid","==",uid)
+))).docs.map(d=>({id:d.id,...d.data()}));
+records = records.filter(r => r.adminOnly !== true && r.type !== "administration");
     }
   }else if(m.id==="annonces"){
     records = (await getDocs(collection(db,m.collection))).docs.map(d=>({id:d.id,...d.data()}));
@@ -1514,7 +1544,9 @@ async function renderModule(m){
                 alreadySubmitted = studentRemises.some(sr => sr.devoirId === r.id);
               }
               const linkedDevoir = m.id === "remises" && r.devoirId ? devoirsById[r.devoirId] : null;
-              const linkedQuestions = linkedDevoir ? parseQuestions(linkedDevoir) : [];
+              const linkedQuestions = r.questionsJSON
+  ? parseQuestions({questionsJSON: r.questionsJSON})
+  : (linkedDevoir ? parseQuestions(linkedDevoir) : []);
               const attachments = [r.lienDocument, r.pieceJointe, r.fichierUrl].filter(Boolean);
 
               return `
@@ -1713,6 +1745,7 @@ async function ouvrirSoumissionDevoir(devoir){
         classeId: classeId,
         contenu: contenu,
         reponses: reponsesObj,
+        questionsJSON: JSON.stringify(qs),
         noteQCM: scoreQCM,
         noteObtenue: scoreQCM,
         statut: "soumis",
@@ -1857,6 +1890,7 @@ return toast("La date limite doit être postérieure à la date de début.", tru
 }
 }
 if(["devoirs","examens","remises","resultats","affectations","videos","documents","annonces"].includes(m.id)){
+  data.createdByUid = r?.createdByUid || currentUser.uid;
   if(!data.professeurUid) {data.professeurUid=currentUser.uid;data.professeurId=currentUser.uid;}
 }
 if(isExam){
@@ -2045,12 +2079,12 @@ async function renderNotesCours(){
 
   if(isAdmin()){
     notes = (await getDocs(collection(db,"notes_cours")))
-      .docs.map(d => ({id:d.id,...d.data()}));
-  } else if(teacher){
-    notes = (await getDocs(query(
-      collection(db,"notes_cours"),
-      where("professeurUid","==",currentUser.uid)
-    ))).docs.map(d => ({id:d.id,...d.data()}));
+} else if(teacher){
+  notes = (await getDocs(query(
+    collection(db,"notes_cours"),
+    where("createdByUid","==",currentUser.uid)
+  ))).docs.map(d => ({id:d.id,...d.data()}));
+
   } else {
     const cl = currentProfile?.classeId;
     if(!cl){
