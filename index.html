@@ -185,7 +185,7 @@ padding: 7px 8px;
   <div style="margin-bottom:4px; font-weight:bold;">Contacter l'administration</div>
   <div style="margin-bottom:6px;">
     Email de l'administrateur :
-    <a href="mailto:simeonsadrack39@gmail.com" style="color:var(--b); text-decoration:underline;">simeonsadrack39@gmail.com</a>
+    <a href="mailto:getrojoseph663@gmail.com" style="color:var(--b); text-decoration:underline;">getrojoseph663@gmail.com</a>
   </div>
   <div style="margin-top:6px;">
     <a href="https://wa.me/50955787291?text=Bonjour%2C%20je%20vous%20contacte%20depuis%20l%E2%80%99application%20Syst%C3%A8me%20d%E2%80%99apprentissage."
@@ -2038,7 +2038,10 @@ await updateDoc(doc(db,"tentatives_examens",a.id),{reponses:answers,notesQCM,not
 activeExam=null;activeAttempt=null;answerCache={};
 $("pageContent").innerHTML=`<div class="card"><h3>Examen soumis avec succès</h3><div class="notice">${auto?"Temps écoulé. L'examen a été envoyé automatiquement.":"Examen soumis."}</div><h2>Note QCM : ${score} / ${maxQCM}</h2><button class="btn primary" id="backExams">Retourner aux examens</button></div>`;
 $("backExams").onclick=()=>openPage("examens")
-}catch(e){if($("submitExam"))$("submitExam").disabled=false;toast("Échec de la soumission.",true)}
+}catch(e){
+  console.error("ERREUR SOUMISSION EXAMEN :",e);
+  if($("submitExam"))$("submitExam").disabled=false;
+  toast("Erreur : "+(e.code || e.message || String(e)),true);
 }
 
 async function compressPhoto(file){
