@@ -23,6 +23,7 @@
   --shadow:0 6px 20px rgba(15,23,42,.06);
 }
 *{box-sizing:border-box}
+html,body{max-width:100%;overflow-x:hidden}
 body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--txt);line-height:1.45}
 button,input,select,textarea{font:inherit}
 button{cursor:pointer}
@@ -37,11 +38,11 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .logo{display:flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:16px;background:#eff6ff;font-size:32px;margin:0 auto;border:1px solid #bfdbfe}
 .field{margin:10px 0;min-width:0}
 .field label{display:block;font-weight:700;margin-bottom:5px;font-size:13px;color:#1e293b}
-input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--bd);border-radius:8px;background:#f8fafc;color:var(--txt);font-size:14px}
+input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--bd);border-radius:8px;background:#f8fafc;color:var(--txt);font-size:14px;min-width:0}
 input:focus,select:focus,textarea:focus{outline:2px solid #93c5fd;border-color:var(--b);background:#fff}
 textarea{min-height:92px;resize:vertical}
 
-.btn{border:0;border-radius:8px;padding:9px 13px;font-weight:700;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background .15s,transform .08s;text-decoration:none}
+.btn{border:0;border-radius:8px;padding:9px 13px;font-weight:700;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background .15s,transform .08s;text-decoration:none;max-width:100%}
 .btn:active{transform:scale(.99)}
 .primary{background:var(--b);color:#fff}
 .primary:hover{background:var(--b2)}
@@ -56,50 +57,51 @@ textarea{min-height:92px;resize:vertical}
 .block{width:100%;margin-top:9px}
 .google{width:100%;background:#0f172a;color:#fff;margin-top:10px}
 
-.message,.notice{padding:11px 13px;border-radius:9px;margin:10px 0;background:#eff6ff;color:#1e3a8a;border:1px solid #bfdbfe;line-height:1.5;font-size:13px}
+.message,.notice{padding:11px 13px;border-radius:9px;margin:10px 0;background:#eff6ff;color:#1e3a8a;border:1px solid #bfdbfe;line-height:1.5;font-size:13px;overflow-wrap:anywhere}
 .message.error{background:#fef2f2;color:#991b1b;border-color:#fecaca}
 .message.success{background:#f0fdf4;color:#166534;border-color:#bbf7d0}
 
 /* TOPBAR & LAYOUT */
 .topbar{background:var(--card);border-bottom:1px solid var(--bd);padding:10px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:20;box-shadow:0 2px 8px rgba(15,23,42,.04)}
-.brand{font-weight:800;color:var(--b2);display:flex;align-items:center;gap:10px;font-size:16px}
-.top-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.user-info{font-size:12px;color:var(--mut);background:#f1f5f9;padding:5px 10px;border-radius:20px;font-weight:600}
+.brand{font-weight:800;color:var(--b2);display:flex;align-items:center;gap:10px;font-size:16px;min-width:0}
+.top-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0}
+.user-info{font-size:12px;color:var(--mut);background:#f1f5f9;padding:5px 10px;border-radius:20px;font-weight:600;overflow-wrap:anywhere}
 
-.layout{display:flex;min-height:calc(100vh - 60px)}
+.layout{display:flex;min-height:calc(100vh - 60px);width:100%;max-width:100%}
 .sidebar{width:255px;flex-shrink:0;background:#0f172a;color:#fff;padding:12px 10px}
 .sidebar-title{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#94a3b8;padding:8px 10px;font-weight:700}
 .nav-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;border:0;border-radius:8px;background:transparent;color:#e2e8f0;padding:9px 10px;margin:2px 0;font-size:13px;font-weight:600}
 .nav-btn:hover,.nav-btn.active{background:var(--b);color:#fff}
 
-.nav-badge{background:var(--red);color:#fff;font-size:11px;padding:2px 7px;border-radius:999px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;min-width:20px;line-height:1.2;box-shadow:0 0 0 2px rgba(220,38,38,.18)}
+.nav-badge{background:var(--red);color:#fff;font-size:11px;padding:2px 7px;border-radius:999px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;min-width:20px;line-height:1.2;box-shadow:0 0 0 2px rgba(220,38,38,.18);flex-shrink:0}
 .notif-strip{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
-.notif-chip{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid #fecaca;color:#991b1b;padding:8px 12px;border-radius:10px;font-size:12px;font-weight:700;box-shadow:var(--shadow)}
+.notif-chip{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid #fecaca;color:#991b1b;padding:8px 12px;border-radius:10px;font-size:12px;font-weight:700;box-shadow:var(--shadow);max-width:100%}
 .notif-chip:hover{background:#fef2f2}
 .notif-chip .count{background:var(--red);color:#fff;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:800}
 
-.main{flex:1;min-width:0;padding:20px}
-.page-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-.page-head h2{margin:0;color:var(--b2);font-size:21px}
+.main{flex:1;min-width:0;padding:20px;max-width:100%}
+.page-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;min-width:0}
+.page-head > div{min-width:0;flex:1 1 220px}
+.page-head h2{margin:0;color:var(--b2);font-size:21px;overflow-wrap:anywhere}
 
-.card,.stat,.dash-card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:16px;box-shadow:var(--shadow)}
-.card h3,.dash-card h3{color:var(--b2);margin-top:0;margin-bottom:8px;font-size:17px}
-.stats-grid,.dashboard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-bottom:16px}
+.card,.stat,.dash-card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:16px;box-shadow:var(--shadow);min-width:0;max-width:100%}
+.card h3,.dash-card h3{color:var(--b2);margin-top:0;margin-bottom:8px;font-size:17px;overflow-wrap:anywhere}
+.stats-grid,.dashboard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}
 .stat small{color:var(--mut);font-weight:600}
-.stat strong{display:block;font-size:25px;color:var(--b2);margin-top:6px}
+.stat strong{display:block;font-size:24px;color:var(--b2);margin-top:6px;overflow-wrap:anywhere}
 .dash-card{display:flex;flex-direction:column;gap:8px;margin-bottom:0}
-.dash-card p{color:var(--mut);font-size:13px;line-height:1.45;flex:1;margin:0}
+.dash-card p{color:var(--mut);font-size:13px;line-height:1.45;flex:1;margin:0;overflow-wrap:anywhere}
 
-.table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--bd);border-radius:10px;background:#fff}
-table{border-collapse:collapse;width:100%;background:#fff}
-th,td{border-bottom:1px solid #e2e8f0;padding:10px;text-align:left;font-size:13px;overflow-wrap:anywhere;vertical-align:top}
+.table-wrap{width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--bd);border-radius:10px;background:#fff}
+table{border-collapse:collapse;width:100%;min-width:560px;background:#fff}
+th,td{border-bottom:1px solid #e2e8f0;padding:10px;text-align:left;font-size:13px;overflow-wrap:anywhere;word-break:break-word;vertical-align:top}
 th{background:#eff6ff;color:var(--b2);font-weight:700;white-space:nowrap}
 tbody tr:hover{background:#f8fafc}
 .actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .actions .btn{font-size:12px;padding:6px 10px}
 .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .full{grid-column:1/-1}
-.muted{color:var(--mut)}
+.muted{color:var(--mut);overflow-wrap:anywhere}
 .welcome{background:linear-gradient(120deg,#1e3a8a,#1d4ed8);color:#fff;border:none}
 .welcome h3{color:#fff}
 .welcome p{line-height:1.55;margin:6px 0}
@@ -108,38 +110,56 @@ tbody tr:hover{background:#f8fafc}
 .badge.wait{background:#ffedd5;color:#c2410c}
 .badge.info{background:#dbeafe;color:#1e40af}
 
-.exam-question,.course-note{padding:14px;border:1px solid var(--bd);border-radius:10px;margin:12px 0;background:#fff}
-.exam-question h4{color:var(--b2);margin:0 0 8px}
-.exam-option{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#f8faff;border:1px solid #e2e8f0;margin:6px 0;border-radius:7px}
-.exam-option input{width:auto;margin:0}
-.exam-option span{flex:1}
+.exam-question,.course-note{padding:14px;border:1px solid var(--bd);border-radius:10px;margin:12px 0;background:#fff;min-width:0;max-width:100%}
+.exam-question h4{color:var(--b2);margin:0 0 8px;overflow-wrap:anywhere}
+.exam-option{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;background:#f8faff;border:1px solid #e2e8f0;margin:6px 0;border-radius:7px;overflow-wrap:anywhere}
+.exam-option input{width:auto;margin:3px 0 0;flex-shrink:0}
+.exam-option span{flex:1;min-width:0;overflow-wrap:anywhere}
 .timer{font-size:24px;font-weight:800;text-align:center;padding:12px;background:#eff6fc;border:2px solid #93c5fd;border-radius:10px;position:sticky;top:68px;z-index:10;margin-bottom:14px}
 .timer.warning{background:#fee2e2;color:#991b1b;border-color:#fca5a5}
-.course-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
-.course-note img{max-width:100%;max-height:560px;display:block;margin:12px auto;border-radius:8px}
+.course-text{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;line-height:1.65}
+.course-note img{max-width:100%;max-height:560px;height:auto;display:block;margin:12px auto;border-radius:8px}
 
-#toast{position:fixed;bottom:18px;right:18px;background:#0f172a;color:#fff;padding:12px 16px;border-radius:10px;z-index:100;max-width:92vw;font-size:13px;font-weight:600;box-shadow:0 10px 25px rgba(0,0,0,.25)}
-footer{text-align:center;padding:18px;color:var(--mut);font-size:12px;border-top:1px solid #e2e8f0;margin-top:24px}
+/* Affichage détaillé des examens enregistrés */
+.exam-meta-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:10px 0}
+.exam-meta-item{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;font-size:12px;overflow-wrap:anywhere}
+.exam-meta-item b{display:block;color:var(--b2);margin-bottom:2px}
+.exam-q-card{border:1px solid var(--bd);border-radius:10px;padding:12px;margin:10px 0;background:#f8fafc;overflow-wrap:anywhere}
+.exam-q-title{font-weight:700;color:var(--b2);margin-bottom:6px;overflow-wrap:anywhere}
+.exam-choice-item{padding:6px 10px;margin:4px 0;border-radius:6px;border:1px solid #e2e8f0;background:#fff;font-size:13px;overflow-wrap:anywhere}
+.exam-choice-item.correct{border-color:#86efac;background:#f0fdf4;color:#166534;font-weight:700}
 
-.media-box{margin:12px 0;padding:12px;border:1px solid var(--bd);border-radius:8px;background:#f8fafc}
+/* Bulletin scolaire moderne et lisible */
+.bulletin-meta-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:14px}
+.bulletin-meta-card{background:#fff;border:1px solid var(--bd);border-radius:8px;padding:10px 12px;font-size:13px;overflow-wrap:anywhere}
+.bulletin-meta-card b{display:block;color:var(--mut);font-size:11px;text-transform:uppercase;margin-bottom:2px}
+.bulletin-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:14px 0}
+.bulletin-summary-box{background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:12px;overflow-wrap:anywhere}
+.bulletin-summary-box small{display:block;color:var(--b2);font-weight:700;font-size:12px}
+.bulletin-summary-box strong{display:block;font-size:20px;color:#0f172a;margin-top:4px;overflow-wrap:anywhere}
+
+#toast{position:fixed;bottom:18px;right:18px;background:#0f172a;color:#fff;padding:12px 16px;border-radius:10px;z-index:100;max-width:92vw;font-size:13px;font-weight:600;box-shadow:0 10px 25px rgba(0,0,0,.25);overflow-wrap:anywhere}
+footer{text-align:center;padding:18px;color:var(--mut);font-size:12px;border-top:1px solid #e2e8f0;margin-top:24px;overflow-wrap:anywhere}
+
+.media-box{margin:12px 0;padding:12px;border:1px solid var(--bd);border-radius:8px;background:#f8fafc;overflow-wrap:anywhere}
 .media-box iframe{width:100%;max-width:640px;aspect-ratio:16/9;border:0;border-radius:8px;display:block;margin:8px auto}
-.qa-pair{padding:10px 12px;margin:8px 0;border-left:3px solid var(--b);background:#f8fafc;border-radius:6px}
-.qa-q{font-weight:700;color:var(--txt);margin-bottom:4px}
+.qa-pair{padding:10px 12px;margin:8px 0;border-left:3px solid var(--b);background:#f8fafc;border-radius:6px;overflow-wrap:anywhere}
+.qa-q{font-weight:700;color:var(--txt);margin-bottom:4px;overflow-wrap:anywhere}
 .qa-a{color:#1e293b;white-space:pre-wrap;overflow-wrap:anywhere}
 .alert-normal{background:#dcfce7;color:#166534;border:1px solid #86efac}
 .alert-vigilance{background:#fef3c7;color:#92400e;border:1px solid #fcd34d}
 .alert-critique{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5}
 .scroll-x-note{overflow-x:auto;white-space:nowrap;padding:9px 12px;border:1px solid #bfdbfe;border-radius:8px;background:#eff6ff;-webkit-overflow-scrolling:touch;font-size:12px}
-.msg-item{padding:12px;border:1px solid var(--bd);border-radius:10px;margin-bottom:10px;background:#fff}
+.msg-item{padding:12px;border:1px solid var(--bd);border-radius:10px;margin-bottom:10px;background:#fff;overflow-wrap:anywhere}
 .msg-item.unread{border-left:4px solid var(--red);background:#fff5f5}
 .mini-bar-row{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:13px}
-.mini-bar-label{min-width:130px;font-weight:700}
-.mini-bar-track{flex:1;height:14px;background:#e2e8f0;border-radius:999px;overflow:hidden}
+.mini-bar-label{min-width:130px;font-weight:700;overflow-wrap:anywhere}
+.mini-bar-track{flex:1;height:14px;background:#e2e8f0;border-radius:999px;overflow:hidden;min-width:70px}
 .mini-bar-fill{height:100%;background:var(--b);border-radius:999px}
 
 .bulletin-header-box{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;padding:14px;border:1px solid var(--bd);border-radius:10px;background:#f8fafc;margin-bottom:14px}
 .bulletin-sign-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:16px}
-.bulletin-sign-box{border:1px dashed #94a3b8;border-radius:10px;padding:12px;background:#fff;min-height:95px}
+.bulletin-sign-box{border:1px dashed #94a3b8;border-radius:10px;padding:12px;background:#fff;min-height:95px;overflow-wrap:anywhere}
 
 @media(max-width:850px){
   .layout{display:block}
@@ -151,6 +171,9 @@ footer{text-align:center;padding:18px;color:var(--mut);font-size:12px;border-top
   .full{grid-column:auto}
   .topbar{position:static}
   .timer{top:6px}
+  .mini-bar-row{flex-wrap:wrap}
+  .mini-bar-label{min-width:100%}
+  table{min-width:480px}
 }
 @media print{
   .topbar,.sidebar,#refreshBtn,#installBtn,#logoutBtn,#backNavBtn,footer,.no-print,#toast{display:none!important}
@@ -288,7 +311,7 @@ footer{text-align:center;padding:18px;color:var(--mut);font-size:12px;border-top
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, signOut, sendEmailVerification, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, addDoc, serverTimestamp, query, where, limit, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, addDoc, serverTimestamp, query, where, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCaFe8LGgyTfhLSVpqfHjEd_z0U12SBuvg",
@@ -323,6 +346,7 @@ let examSubmittedLock = false;
 
 let cacheNomsUtilisateurs = {};
 let cacheNomsClasses = {};
+let cacheNomsMatieres = {};
 let notificationCounts = {};
 
 function esc(v){
@@ -347,6 +371,31 @@ function formatDateTimeFr(val){
   }catch(e){
     return String(val);
   }
+}
+
+function parseDateMs(val, fallback = 0){
+  if(!val) return fallback;
+  try{
+    if(typeof val?.toDate === "function"){
+      const ms = val.toDate().getTime();
+      return Number.isNaN(ms) ? fallback : ms;
+    }
+    if(typeof val?.seconds === "number"){
+      return val.seconds * 1000;
+    }
+    const ms = new Date(val).getTime();
+    return Number.isNaN(ms) ? fallback : ms;
+  }catch(e){
+    return fallback;
+  }
+}
+
+function isWithinDateWindow(item){
+  const now = Date.now();
+  const debut = item?.dateDebut ? parseDateMs(item.dateDebut, 0) : 0;
+  const rawFin = item?.dateLimite || item?.dateFin || "";
+  const fin = rawFin ? parseDateMs(rawFin, Infinity) : Infinity;
+  return now >= debut && now <= fin;
 }
 
 function extractDriveFileId(rawUrl){
@@ -537,6 +586,62 @@ function renderQuestionAnswerPairs(questionsList, answersValue, attachmentsList 
   return html;
 }
 
+function renderExamDetailedCards(exam, includeCorrectAnswer = false){
+  const qs = parseQuestions(exam);
+  const pubBadge = exam.statut === "brouillon"
+    ? '<span class="badge wait">Brouillon</span>'
+    : '<span class="badge">Publié</span>';
+
+  const questionsHtml = qs.length
+    ? qs.map((q, idx) => {
+      const qNum = idx + 1;
+      const pts = Number(q.points) || 1;
+      let choicesHtml = "";
+      if(q.type === "qcm" && Array.isArray(q.options)){
+        choicesHtml = `<div style="margin-top:6px;"><strong style="font-size:12px;">Réponses proposées :</strong>` +
+          q.options.map((opt, oIdx) => {
+            const label = typeof opt === "object" ? (opt.label ?? opt.text ?? opt.value ?? "") : String(opt);
+            const isCorrect = includeCorrectAnswer && String(label).trim() === String(q.correctAnswer || "").trim();
+            return `<div class="exam-choice-item ${isCorrect ? "correct" : ""}">${String.fromCharCode(65 + oIdx)}. ${esc(label)}${isCorrect ? " ✓ (Bonne réponse)" : ""}</div>`;
+          }).join("") + `</div>`;
+      }else{
+        choicesHtml = `<div class="muted" style="font-size:12px;margin-top:4px;">Type : Question ouverte (réponse rédigée par l'élève)</div>`;
+      }
+      const correctBlock = (includeCorrectAnswer && q.type === "qcm" && q.correctAnswer)
+        ? `<div style="margin-top:6px;font-size:12px;color:#15803d;"><strong>Bonne réponse :</strong> ${esc(q.correctAnswer)}</div>`
+        : "";
+      return `
+        <div class="exam-q-card">
+          <div class="exam-q-title">Question ${qNum} (${pts} pt${pts > 1 ? "s" : ""})</div>
+          <div class="course-text">${esc(q.question || "")}</div>
+          ${choicesHtml}
+          ${correctBlock}
+        </div>
+      `;
+    }).join("")
+    : '<div class="muted" style="font-size:13px;">Aucune question enregistrée dans cet examen.</div>';
+
+  return `
+    <div style="margin-top:8px;">
+      <div><strong>Titre de l'examen :</strong> ${esc(exam.titre || "Sans titre")}</div>
+      <div style="margin-top:4px;"><strong>Description :</strong> <span class="course-text">${esc(exam.description || "Aucune description.")}</span></div>
+      <div class="exam-meta-grid">
+        <div class="exam-meta-item"><b>Matière</b>${esc(nomMatiereLisible(exam.matiereId))}</div>
+        <div class="exam-meta-item"><b>Classe</b>${esc(nomClasseLisible(exam.classeId))}</div>
+        <div class="exam-meta-item"><b>Professeur</b>${esc(nomUtilisateurLisible(exam.professeurUid || exam.professeurId))}</div>
+        <div class="exam-meta-item"><b>Date / Période</b>${esc(exam.dateDebut ? formatDateTimeFr(exam.dateDebut) : "—")} → ${esc(exam.dateLimite ? formatDateTimeFr(exam.dateLimite) : "—")}</div>
+        <div class="exam-meta-item"><b>Durée</b>${Number(exam.dureeMinutes || 30)} minutes</div>
+        <div class="exam-meta-item"><b>Barème</b>${Number(exam.noteMax || qs.reduce((s, x) => s + (Number(x.points) || 1), 0) || 20)} pts</div>
+        <div class="exam-meta-item"><b>Statut de publication</b>${pubBadge}</div>
+      </div>
+      <div style="margin-top:10px;">
+        <strong>Questions (${qs.length}) :</strong>
+        ${questionsHtml}
+      </div>
+    </div>
+  `;
+}
+
 function toast(s, bad = false){
   const t = $("toast");
   t.textContent = s;
@@ -572,7 +677,7 @@ function isProfessor(){
   return !!currentProfile && currentProfile.role === "professeur" && currentProfile.status === "accepted";
 }
 function isStudent(){
-  return ["eleve", "etudiant"].includes(String(currentProfile?.role || "").toLowerCase());
+  return ["eleve", "etudiant"].includes(String(currentProfile?.role || "").toLowerCase()) && currentProfile?.status === "accepted";
 }
 function approved(){
   return !!currentProfile && (isAdmin() || (currentProfile.status === "accepted" && ["professeur", "eleve", "etudiant"].includes(currentProfile.role)));
@@ -624,6 +729,45 @@ async function chargerNomsClasses(){
 function nomClasseLisible(id){
   if(!id) return "—";
   return cacheNomsClasses[id] || id;
+}
+
+async function chargerNomsMatieres(){
+  if(!currentUser) return;
+  try{
+    const snap = await getDocs(collection(db, "matieres"));
+    snap.docs.forEach(d => {
+      const data = d.data();
+      const nom = data.nom || data.code || d.id;
+      cacheNomsMatieres[d.id] = nom;
+      if(data.code) cacheNomsMatieres[data.code] = nom;
+    });
+  }catch(e){}
+}
+
+function nomMatiereLisible(id){
+  if(!id) return "—";
+  return cacheNomsMatieres[id] || id;
+}
+
+async function getProfessorClassIds(){
+  const uid = currentUser?.uid || "";
+  const ids = new Set();
+  if(Array.isArray(currentProfile?.classIds)){
+    currentProfile.classIds.filter(Boolean).forEach(c => ids.add(String(c)));
+  }
+  if(currentProfile?.classeId){
+    ids.add(String(currentProfile.classeId));
+  }
+  if(uid){
+    try{
+      const affSnap = await getDocs(query(collection(db, "affectations"), where("professeurUid", "==", uid)));
+      affSnap.docs.forEach(d => {
+        const cId = d.data()?.classeId;
+        if(cId) ids.add(String(cId));
+      });
+    }catch(e){}
+  }
+  return Array.from(ids);
 }
 
 // Historique strictement personnel à l'utilisateur connecté
@@ -725,6 +869,7 @@ async function completeLogin(user){
     $("userInfo").textContent = `${[currentProfile.prenom, currentProfile.nom].filter(Boolean).join(" ") || user.displayName || user.email} — ${roleName(currentProfile.role)}`;
     pageHistory = [];
     await chargerNomsClasses();
+    await chargerNomsMatieres();
     await chargerNomsUtilisateurs();
     await updateNotificationCounts();
     buildNavigation();
@@ -862,7 +1007,7 @@ $("registerBtn").addEventListener("click", async () => {
       updatedAt: stamp()
     };
     if(role === "professeur") profileData.specialite = specialite;
-    else { profileData.niveau = niveau; profileData.classeId = classeId; }
+    else { profileData.niveau = niveau; profileData.classeId = classeId; profileData.classIds = classeId ? [classeId] : []; }
 
     await setDoc(doc(db, "users", credential.user.uid), { ...profileData, createdAt: stamp() }, { merge: true });
     await sendEmailVerification(credential.user);
@@ -935,6 +1080,7 @@ const navItems = [
   ["accueil", "🏠 Accueil"],
   ["annonces", "📢 Annonces"],
   ["messages", "✉️ Messages"],
+  ["historique", "🕒 Mon historique"],
   ["etudiants", "🎓 Étudiants"],
   ["eleves", "👨‍🎓 Élèves"],
   ["professeurs", "👨‍🏫 Professeurs"],
@@ -979,43 +1125,42 @@ function normalizeAnnonceCategory(annonce){
   if(rawCible === "tous") return "tous";
   return "non_categorisee";
 }
+
 function canViewAnnonce(annonce){
   if(!annonce) return false;
   if(isAdmin()) return true;
-
   const cat = normalizeAnnonceCategory(annonce);
-
-  if(isStudent()) return cat === "etudiants";
-  if(isProfessor()) return cat === "professeurs";
-
+  if(isStudent()) return cat === "etudiants" || cat === "tous";
+  if(isProfessor()) return cat === "professeurs" || cat === "tous";
   return false;
 }
+
 async function getAnnoncesAutorisees(){
   const ref = collection(db, "annonces");
-
   if(isAdmin()){
-    return await getDocs(ref);
+    return (await getDocs(ref)).docs.map(d => ({ id: d.id, ...d.data() }));
   }
-
   if(isStudent()){
-    return await getDocs(query(
-      ref,
-      where("categorie", "==", "etudiants")
-    ));
+    const [s1, s2] = await Promise.all([
+      getDocs(query(ref, where("categorie", "==", "etudiants"))),
+      getDocs(query(ref, where("categorie", "==", "tous")))
+    ]);
+    const map = new Map();
+    [...s1.docs, ...s2.docs].forEach(d => map.set(d.id, { id: d.id, ...d.data() }));
+    return Array.from(map.values()).filter(canViewAnnonce);
   }
-
   if(isProfessor()){
-    return await getDocs(query(
-      ref,
-      where("categorie", "==", "professeurs")
-    ));
+    const [p1, p2] = await Promise.all([
+      getDocs(query(ref, where("categorie", "==", "professeurs"))),
+      getDocs(query(ref, where("categorie", "==", "tous")))
+    ]);
+    const map = new Map();
+    [...p1.docs, ...p2.docs].forEach(d => map.set(d.id, { id: d.id, ...d.data() }));
+    return Array.from(map.values()).filter(canViewAnnonce);
   }
-
-  return await getDocs(query(
-    ref,
-    where("categorie", "==", "__aucune_categorie__")
-  ));
+  return [];
 }
+
 function getSeenMapKey(uid){
   return "inlv_seen_v2_" + uid;
 }
@@ -1066,15 +1211,23 @@ async function updateNotificationCounts(){
         return x.senderUid !== uid && (!Array.isArray(x.readBy) || !x.readBy.includes(uid));
       }).length;
     }else if(isProfessor()){
-      const mSnap = await getDocs(query(collection(db, "messages"), where("professeurUid", "==", uid), limit(120)));
-      unreadMessagesCount = mSnap.docs.filter(d => {
-        const x = d.data();
+      const [byProf, byRec] = await Promise.all([
+        getDocs(query(collection(db, "messages"), where("professeurUid", "==", uid), limit(120))),
+        getDocs(query(collection(db, "messages"), where("recipientUid", "==", uid), limit(120)))
+      ]);
+      const mMap = new Map();
+      [...byProf.docs, ...byRec.docs].forEach(d => mMap.set(d.id, d.data()));
+      unreadMessagesCount = Array.from(mMap.values()).filter(x => {
         return x.senderUid !== uid && (!Array.isArray(x.readBy) || !x.readBy.includes(uid));
       }).length;
     }else if(isStudent()){
-      const mSnap = await getDocs(query(collection(db, "messages"), where("studentUid", "==", uid), limit(120)));
-      unreadMessagesCount = mSnap.docs.filter(d => {
-        const x = d.data();
+      const [byStu, byRec] = await Promise.all([
+        getDocs(query(collection(db, "messages"), where("studentUid", "==", uid), limit(120))),
+        getDocs(query(collection(db, "messages"), where("recipientUid", "==", uid), limit(120)))
+      ]);
+      const mMap = new Map();
+      [...byStu.docs, ...byRec.docs].forEach(d => mMap.set(d.id, d.data()));
+      unreadMessagesCount = Array.from(mMap.values()).filter(x => {
         return x.senderUid !== uid && (!Array.isArray(x.readBy) || !x.readBy.includes(uid));
       }).length;
     }
@@ -1084,13 +1237,8 @@ async function updateNotificationCounts(){
 
   let annCount = 0;
   try{
-    const aSnap = await getAnnoncesAutorisees();
-    const now = Date.now();
-    annCount = aSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(a => {
-      const debut = a.dateDebut ? new Date(a.dateDebut).getTime() : 0;
-      const fin = a.dateLimite ? new Date(a.dateLimite).getTime() : Infinity;
-      return now >= debut && now <= fin && canViewAnnonce(a) && !seenAnnonces.has(a.id);
-    }).length;
+    const annList = await getAnnoncesAutorisees();
+    annCount = annList.filter(a => isWithinDateWindow(a) && canViewAnnonce(a) && !seenAnnonces.has(a.id)).length;
   }catch(e){
     annCount = 0;
   }
@@ -1156,8 +1304,8 @@ async function markPageAsSeen(page){
   const cl = currentProfile?.classeId || "";
   try{
     if(page === "annonces"){
-      const snap = await getDocs(collection(db, "annonces"));
-      setSeenIds("annonces", snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(canViewAnnonce).map(x => x.id));
+      const list = await getAnnoncesAutorisees();
+      setSeenIds("annonces", list.filter(canViewAnnonce).map(x => x.id));
     }else if(isAdmin() || isProfessor()){
       if(page === "remises"){
         const snap = isAdmin()
@@ -1234,6 +1382,7 @@ async function openPage(page, pushHist = true){
     }
     currentPage = page;
     await chargerNomsClasses();
+    await chargerNomsMatieres();
     await chargerNomsUtilisateurs();
     await updateNotificationCounts();
     buildNavigation();
@@ -1244,6 +1393,7 @@ async function openPage(page, pushHist = true){
       accueil: "Tableau de bord INLV",
       annonces: "Annonces officielles",
       messages: "Messagerie académique",
+      historique: "Mon historique personnel",
       examens: "Examens chronométrés",
       notes_cours: "Notes de cours",
       utilisateurs: "Gestion des utilisateurs",
@@ -1260,6 +1410,7 @@ async function openPage(page, pushHist = true){
 
     if(page === "accueil") return await renderDashboard();
     if(page === "messages") return await renderMessages();
+    if(page === "historique") return await renderActivityHistory();
     if(page === "examens") return await renderExams();
     if(page === "notes_cours") return await renderNotesCours();
     if(page === "horaire_cours" || page === "horaire_examens") return await renderSchedule(page);
@@ -1308,13 +1459,8 @@ async function renderDashboard(){
   html += renderRedNotificationStrip();
 
   try{
-    const snap = await getAnnoncesAutorisees();
-    const now = Date.now();
-    const activeAnnonces = annSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(a => {
-      const debut = a.dateDebut ? new Date(a.dateDebut).getTime() : 0;
-      const fin = a.dateLimite ? new Date(a.dateLimite).getTime() : Infinity;
-      return now >= debut && now <= fin && canViewAnnonce(a);
-    });
+    const annList = await getAnnoncesAutorisees();
+    const activeAnnonces = annList.filter(a => isWithinDateWindow(a) && canViewAnnonce(a));
     if(activeAnnonces.length > 0){
       html += `<div class="card" style="border-color:#93c5fd;background:#f8fafc;"><h3>📢 Annonces actives</h3>` + activeAnnonces.slice(0, 4).map(a =>
         `<div style="background:#fff;padding:10px;border-radius:8px;margin-bottom:8px;border:1px solid var(--bd);"><b>${esc(a.titre)}</b><p style="margin:4px 0 0;font-size:13px;">${esc(a.message)}</p><small class="muted">Publié le : ${esc(a.dateDebut || "—")}</small></div>`
@@ -1388,9 +1534,8 @@ async function renderDashboard(){
     ]);
     const remList = myRem.docs.map(d => d.data());
     const pendingCorrections = remList.filter(r => r.note100 === undefined || r.note100 === "").length;
-    const assignedClasses = Array.isArray(currentProfile?.classIds) && currentProfile.classIds.length
-      ? currentProfile.classIds.map(nomClasseLisible).join(", ")
-      : (currentProfile?.classeId ? nomClasseLisible(currentProfile.classeId) : "Voir affectations");
+    const profClassIds = await getProfessorClassIds();
+    const assignedClasses = profClassIds.length ? profClassIds.map(nomClasseLisible).join(", ") : "Voir affectations";
 
     html += `<div class="stats-grid">
       <div class="stat"><small>Classes affectées</small><strong style="font-size:15px;">${esc(assignedClasses)}</strong></div>
@@ -1487,15 +1632,16 @@ async function renderMessages(){
       msgs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       recipients = allUsers.filter(u => ["professeur", "eleve", "etudiant"].includes(u.role));
     }else if(isProfessor()){
-      const snap = await getDocs(query(collection(db, "messages"), where("professeurUid", "==", uid), limit(120)));
-      msgs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      const affSnap = await getDocs(query(collection(db, "affectations"), where("professeurUid", "==", uid)));
-      const affClasses = affSnap.docs.map(d => d.data().classeId).filter(Boolean);
-      const profClasses = [...new Set([
-        ...(Array.isArray(currentProfile?.classIds) ? currentProfile.classIds : []),
-        ...(currentProfile?.classeId ? [currentProfile.classeId] : []),
-        ...affClasses
-      ])];
+      const [s1, s2, s3] = await Promise.all([
+        getDocs(query(collection(db, "messages"), where("professeurUid", "==", uid), limit(120))),
+        getDocs(query(collection(db, "messages"), where("recipientUid", "==", uid), limit(120))),
+        getDocs(query(collection(db, "messages"), where("senderUid", "==", uid), limit(120)))
+      ]);
+      const mMap = new Map();
+      [...s1.docs, ...s2.docs, ...s3.docs].forEach(d => mMap.set(d.id, { id: d.id, ...d.data() }));
+      msgs = Array.from(mMap.values());
+
+      const profClasses = await getProfessorClassIds();
       recipients = allUsers.filter(u => {
         if(u.role === "administrateur") return true;
         if(["eleve", "etudiant"].includes(u.role)){
@@ -1504,8 +1650,15 @@ async function renderMessages(){
         return false;
       });
     }else if(isStudent()){
-      const snap = await getDocs(query(collection(db, "messages"), where("studentUid", "==", uid), limit(120)));
-      msgs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const [s1, s2, s3] = await Promise.all([
+        getDocs(query(collection(db, "messages"), where("studentUid", "==", uid), limit(120))),
+        getDocs(query(collection(db, "messages"), where("recipientUid", "==", uid), limit(120))),
+        getDocs(query(collection(db, "messages"), where("senderUid", "==", uid), limit(120)))
+      ]);
+      const mMap = new Map();
+      [...s1.docs, ...s2.docs, ...s3.docs].forEach(d => mMap.set(d.id, { id: d.id, ...d.data() }));
+      msgs = Array.from(mMap.values());
+
       const myClass = currentProfile?.classeId || "";
       const profIdsInClass = new Set();
       if(myClass){
@@ -1528,11 +1681,7 @@ async function renderMessages(){
     return;
   }
 
-  msgs.sort((a, b) => {
-    const ta = a.createdAt?.seconds ? a.createdAt.seconds * 1000 : new Date(a.createdAt || 0).getTime() || 0;
-    const tb = b.createdAt?.seconds ? b.createdAt.seconds * 1000 : new Date(b.createdAt || 0).getTime() || 0;
-    return tb - ta;
-  });
+  msgs.sort((a, b) => parseDateMs(b.createdAt, 0) - parseDateMs(a.createdAt, 0));
 
   for(const m of msgs){
     if(m.senderUid !== uid && (!Array.isArray(m.readBy) || !m.readBy.includes(uid))){
@@ -1654,11 +1803,7 @@ async function renderActivityHistory(){
     return;
   }
 
-  acts.sort((a, b) => {
-    const ta = a.createdAt?.seconds ? a.createdAt.seconds * 1000 : new Date(a.createdAt || 0).getTime() || 0;
-    const tb = b.createdAt?.seconds ? b.createdAt.seconds * 1000 : new Date(b.createdAt || 0).getTime() || 0;
-    return tb - ta;
-  });
+  acts.sort((a, b) => parseDateMs(b.createdAt, 0) - parseDateMs(a.createdAt, 0));
 
   $("pageContent").innerHTML = `
     <div class="card">
@@ -1693,13 +1838,19 @@ async function renderActivityHistory(){
 function canAddModule(id){
   const role = currentProfile?.role;
   if(id === "annonces") return isAdmin();
-  return isAdmin() || (["devoirs", "examens", "notes_cours", "videos", "documents", "remises", "resultats"].includes(id) && role === "professeur");
+  if(["etudiants","eleves","professeurs","departements","filieres","classes","matieres","annees","affectations","inscriptions","statistiques","configuration"].includes(id)){
+    return isAdmin();
+  }
+  return isAdmin() || (["devoirs", "examens", "notes_cours", "videos", "documents", "remises", "resultats", "cours"].includes(id) && role === "professeur");
 }
 
 function canEditModule(id){
   const role = currentProfile?.role;
   if(id === "annonces") return isAdmin();
-  return isAdmin() || (["devoirs", "examens", "notes_cours", "remises", "videos", "documents", "resultats"].includes(id) && role === "professeur");
+  if(["etudiants","eleves","professeurs","departements","filieres","classes","matieres","annees","affectations","inscriptions","statistiques","configuration"].includes(id)){
+    return isAdmin();
+  }
+  return isAdmin() || (["devoirs", "examens", "notes_cours", "remises", "videos", "documents", "resultats", "cours"].includes(id) && role === "professeur");
 }
 
 async function renderModule(m){
@@ -1708,20 +1859,20 @@ async function renderModule(m){
   const uid = currentUser?.uid;
 
   try{
-    if(isAdmin()){
-      records = (await getAnnoncesAutorisees()).docs.map(d => ({ id: d.id, ...d.data() }));
-    }else if(["devoirs", "examens", "videos", "documents", "notes_cours"].includes(m.id)){
-      const cl = currentProfile?.classeId;
+    if(m.id === "annonces"){
+      const list = await getAnnoncesAutorisees();
+      records = isAdmin() ? list : list.filter(a => isWithinDateWindow(a) && canViewAnnonce(a));
+    }else if(isAdmin()){
+      records = (await getDocs(collection(db, m.collection))).docs.map(d => ({ id: d.id, ...d.data() }));
+    }else if(["devoirs", "examens", "videos", "documents", "notes_cours", "cours"].includes(m.id)){
       if(isStudent()){
+        const cl = currentProfile?.classeId;
         if(cl){
           records = (await getDocs(query(collection(db, m.collection), where("classeId", "==", cl)))).docs.map(d => ({ id: d.id, ...d.data() }));
         }
-        const now = Date.now();
-        records = records.filter(item => {
-          const debut = item.dateDebut ? new Date(item.dateDebut).getTime() : 0;
-          const fin = item.dateLimite || item.dateFin ? new Date(item.dateLimite || item.dateFin).getTime() : Infinity;
-          return now >= debut && now <= fin;
-        });
+        if(["devoirs", "examens", "videos", "documents", "notes_cours"].includes(m.id)){
+          records = records.filter(item => isWithinDateWindow(item));
+        }
       }else if(role === "professeur"){
         const [byUidSnap, byIdSnap] = await Promise.all([
           getDocs(query(collection(db, m.collection), where("professeurUid", "==", uid))),
@@ -1732,45 +1883,32 @@ async function renderModule(m){
         byIdSnap.docs.forEach(d => mergedMap.set(d.id, { id: d.id, ...d.data() }));
         records = Array.from(mergedMap.values()).filter(r => r.adminOnly !== true && r.type !== "administration");
       }
-    }else if(m.id === "annonces"){
-      records = (await getDocs(collection(db, m.collection))).docs.map(d => ({ id: d.id, ...d.data() }));
-      const now = Date.now();
-      records = records.filter(a => {
-        const debut = a.dateDebut ? new Date(a.dateDebut).getTime() : 0;
-        const fin = a.dateLimite ? new Date(a.dateLimite).getTime() : Infinity;
-        return now >= debut && now <= fin && canViewAnnonce(a);
-      });
-}else if(m.id === "remises"){
-  if(role === "professeur"){
-    const [byUidSnap, byIdSnap] = await Promise.all([
-      getDocs(query(collection(db, m.collection), where("professeurUid", "==", uid))),
-      getDocs(query(collection(db, m.collection), where("professeurId", "==", uid)))
-    ]);
-
-    const merged = new Map();
-
-    byUidSnap.docs.forEach(d => {
-      merged.set(d.id, { id: d.id, ...d.data() });
-    });
-
-    byIdSnap.docs.forEach(d => {
-      merged.set(d.id, { id: d.id, ...d.data() });
-    });
-
-    records = Array.from(merged.values());
-  }else{
-    records = (await getDocs(query(
-      collection(db, m.collection),
-      where("etudiantId", "==", uid)
-    ))).docs.map(d => ({ id: d.id, ...d.data() }));
-  }
+    }else if(m.id === "remises"){
+      if(role === "professeur"){
+        const [byUidSnap, byIdSnap] = await Promise.all([
+          getDocs(query(collection(db, m.collection), where("professeurUid", "==", uid))),
+          getDocs(query(collection(db, m.collection), where("professeurId", "==", uid)))
+        ]);
+        const merged = new Map();
+        byUidSnap.docs.forEach(d => merged.set(d.id, { id: d.id, ...d.data() }));
+        byIdSnap.docs.forEach(d => merged.set(d.id, { id: d.id, ...d.data() }));
+        records = Array.from(merged.values());
+      }else{
+        records = (await getDocs(query(collection(db, m.collection), where("etudiantId", "==", uid)))).docs.map(d => ({ id: d.id, ...d.data() }));
+      }
     }else if(m.id === "resultats"){
       const q = role === "professeur"
         ? query(collection(db, m.collection), where("professeurUid", "==", uid))
         : query(collection(db, m.collection), where("etudiantId", "==", uid));
       records = (await getDocs(q)).docs.map(d => ({ id: d.id, ...d.data() }));
-    }else if(role === "professeur"){
-      records = (await getDocs(query(collection(db, m.collection), where("professeurUid", "==", uid)))).docs.map(d => ({ id: d.id, ...d.data() }));
+    }else if(m.id === "affectations"){
+      if(role === "professeur"){
+        records = (await getDocs(query(collection(db, "affectations"), where("professeurUid", "==", uid)))).docs.map(d => ({ id: d.id, ...d.data() }));
+      }else if(isStudent() && currentProfile?.classeId){
+        records = (await getDocs(query(collection(db, "affectations"), where("classeId", "==", currentProfile.classeId)))).docs.map(d => ({ id: d.id, ...d.data() }));
+      }
+    }else if(m.id === "inscriptions" && isStudent()){
+      records = (await getDocs(query(collection(db, "inscriptions"), where("etudiantId", "==", uid)))).docs.map(d => ({ id: d.id, ...d.data() }));
     }
   }catch(e){
     $("pageContent").innerHTML = `<div class="card"><div class="message error">${esc(friendly(e))}</div></div>`;
@@ -1779,26 +1917,21 @@ async function renderModule(m){
 
   let devoirsById = {};
   if(m.id === "remises" && (isAdmin() || role === "professeur")){
-  try{
-    if(isAdmin()){
-      const devSnap = await getDocs(collection(db, "devoirs"));
-      devSnap.docs.forEach(d => {
-        devoirsById[d.id] = { id: d.id, ...d.data() };
-      });
-    }else{
-      const [byUidSnap, byIdSnap] = await Promise.all([
-        getDocs(query(collection(db, "devoirs"), where("professeurUid", "==", uid))),
-        getDocs(query(collection(db, "devoirs"), where("professeurId", "==", uid)))
-      ]);
-
-      [...byUidSnap.docs, ...byIdSnap.docs].forEach(d => {
-        devoirsById[d.id] = { id: d.id, ...d.data() };
-      });
+    try{
+      if(isAdmin()){
+        const devSnap = await getDocs(collection(db, "devoirs"));
+        devSnap.docs.forEach(d => { devoirsById[d.id] = { id: d.id, ...d.data() }; });
+      }else{
+        const [byUidSnap, byIdSnap] = await Promise.all([
+          getDocs(query(collection(db, "devoirs"), where("professeurUid", "==", uid))),
+          getDocs(query(collection(db, "devoirs"), where("professeurId", "==", uid)))
+        ]);
+        [...byUidSnap.docs, ...byIdSnap.docs].forEach(d => { devoirsById[d.id] = { id: d.id, ...d.data() }; });
+      }
+    }catch(e){
+      console.error("Erreur chargement des devoirs associés :", e);
     }
-  }catch(e){
-    console.error("Erreur chargement des devoirs associés :", e);
   }
-}
 
   let studentRemises = [];
   if(isStudent() && m.id === "devoirs"){
@@ -1868,6 +2001,7 @@ async function renderModule(m){
                       if(r[k] === undefined || r[k] === "") return "";
                       let val = r[k];
                       if(k === "classeId") val = nomClasseLisible(val);
+                      else if(k === "matiereId") val = nomMatiereLisible(val);
                       else if(["professeurUid", "professeurId", "etudiantId"].includes(k)) val = nomUtilisateurLisible(val);
                       else if(k === "categorie") val = catLabels[normalizeAnnonceCategory(r)] || val;
                       return `<div><b>${esc(l)} :</b> ${
@@ -1951,7 +2085,7 @@ async function ouvrirSoumissionDevoir(devoir){
     toast("Ce devoir n'est pas pour votre classe.", true);
     return;
   }
-  if(devoir.dateLimite && Date.now() > new Date(devoir.dateLimite).getTime()){
+  if(devoir.dateLimite && Date.now() > parseDateMs(devoir.dateLimite, Infinity)){
     toast("La date limite de ce devoir est dépassée.", true);
     await openPage("devoirs", false);
     return;
@@ -2121,10 +2255,7 @@ async function recordForm(m, r){
     coursDisponibles = coursSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
     if(isProfessor() && !isAdmin()){
-      const affSnap = await getDocs(query(collection(db, "affectations"), where("professeurUid", "==", currentUser.uid)));
-      const assignedClassIds = affSnap.docs.map(d => d.data().classeId).filter(Boolean);
-      const userClassIds = Array.isArray(currentProfile?.classIds) ? currentProfile.classIds : [];
-      const allowedIds = [...new Set([...assignedClassIds, ...userClassIds])];
+      const allowedIds = await getProfessorClassIds();
       classesDisponibles = allowedIds.length > 0
         ? allClasses.filter(c => allowedIds.includes(c.id) || allowedIds.includes(c.code) || allowedIds.includes(c.nom))
         : allClasses;
@@ -2202,11 +2333,15 @@ async function recordForm(m, r){
       if(!data.cible) data.cible = data.categorie === "professeurs" ? "professeurs" : (data.categorie === "etudiants" ? "eleves" : "tous");
     }
 
-    if(["devoirs", "examens", "remises", "resultats", "affectations", "videos", "documents", "annonces", "cours"].includes(m.id)){
+    if(["devoirs", "examens", "remises", "resultats", "affectations", "videos", "documents", "annonces", "cours", "notes_cours"].includes(m.id)){
       data.createdByUid = r?.createdByUid || currentUser.uid;
       if(!data.professeurUid){
         data.professeurUid = r?.professeurUid || currentUser.uid;
         data.professeurId = r?.professeurId || currentUser.uid;
+      }
+      if(["devoirs", "examens", "videos", "documents", "notes_cours"].includes(m.id)){
+        data.publie = r?.publie !== undefined ? r.publie : true;
+        data.statut = r?.statut || "publie";
       }
     }
 
@@ -2221,7 +2356,7 @@ async function recordForm(m, r){
       const duration = Number(data.dureeMinutes || 30);
       if(Number.isFinite(duration) && duration > 0) data.dureeMinutes = Math.floor(duration);
       if(questions.length > 0) data.noteMax = questions.reduce((s, q) => s + Number(q.points || 0), 0);
-      if(m.id === "examens") data.statut = "publie";
+      if(m.id === "examens") { data.statut = "publie"; data.publie = true; }
     }
 
     try{
@@ -2241,7 +2376,8 @@ async function recordForm(m, r){
       }
 
       toast("Effectué avec succès.");
-      await openPage(m.id, false);
+      if(m.id === "examens") await renderExams();
+      else await openPage(m.id, false);
     }catch(err){
       toast(friendly(err), true);
     }
@@ -2344,8 +2480,8 @@ function fmtTime(ms){
 
 function available(e){
   const n = Date.now();
-  const s = e.dateDebut ? new Date(e.dateDebut).getTime() : 0;
-  const f = e.dateLimite ? new Date(e.dateLimite).getTime() : Infinity;
+  const s = e.dateDebut ? parseDateMs(e.dateDebut, 0) : 0;
+  const f = e.dateLimite ? parseDateMs(e.dateLimite, Infinity) : Infinity;
   return n >= s && n <= f;
 }
 
@@ -2364,7 +2500,7 @@ async function renderExams(){
     const snap = await getDocs(query(collection(db, "examens"), where("classeId", "==", cl)));
     const now = Date.now();
     const exams = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(e => {
-      const fin = e.dateLimite ? new Date(e.dateLimite).getTime() : Infinity;
+      const fin = e.dateLimite ? parseDateMs(e.dateLimite, Infinity) : Infinity;
       return now <= fin;
     });
 
@@ -2375,13 +2511,12 @@ async function renderExams(){
 
     $("pageContent").innerHTML = `
       <div class="card">
-        <h3>Mes examens</h3>
+        <h3>Mes examens (${exams.length})</h3>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Examen</th>
-                <th>Durée</th>
+                <th>Examen & Détails</th>
                 <th>Statut / Note</th>
                 <th>Actions</th>
               </tr>
@@ -2391,17 +2526,16 @@ async function renderExams(){
                 const done = attempts.find(x => x.examenId === e.id && x.statut === "termine");
                 const ongoing = attempts.find(x => x.examenId === e.id && x.statut === "en_cours");
                 const statusBadge = done
-                  ? `<span class="badge">Soumis</span> ${done.noteObtenue !== undefined ? `<b>${Number(done.noteObtenue)} / ${Number(done.noteMax || e.noteMax || 0)}</b>` : ""}`
+                  ? `<span class="badge">Soumis</span> ${done.noteObtenue !== undefined ? `<div style="margin-top:4px;"><b>${Number(done.noteObtenue)} / ${Number(done.noteMax || e.noteMax || 0)}</b></div>` : ""}`
                   : (ongoing ? `<span class="badge wait">En cours</span>` : `<span class="badge info">Non commencé</span>`);
                 return `
                   <tr>
-                    <td><b>${esc(e.titre)}</b><div>${esc(e.description || "")}</div></td>
-                    <td>${Number(e.dureeMinutes || 30)} min</td>
+                    <td>${renderExamDetailedCards(e, false)}</td>
                     <td>${statusBadge}</td>
                     <td>${done ? "Examen soumis" : (available(e) ? `<button class="btn primary" type="button" data-start="${esc(e.id)}">${ongoing ? "Continuer" : "Commencer"}</button>` : "Hors période")}</td>
                   </tr>
                 `;
-              }).join("") || '<tr><td colspan="4">Aucun examen pour votre classe.</td></tr>'}
+              }).join("") || '<tr><td colspan="3">Aucun examen pour votre classe.</td></tr>'}
             </tbody>
           </table>
         </div>
@@ -2425,21 +2559,20 @@ async function renderTeacherExams(){
   $("pageContent").innerHTML = `
     <div class="card">
       <div class="page-head">
-        <div><h3>Gestion des examens</h3></div>
+        <div><h3>Gestion des examens (${exams.length})</h3></div>
         <button id="createExam" class="btn primary" type="button">＋ Créer un examen</button>
       </div>
+      <div id="recordFormArea"></div>
+      <div id="examExtra"></div>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>Examen</th><th>Classe</th><th>Durée</th><th>Questions</th><th>Actions</th></tr>
+            <tr><th>Examen, métadonnées & questions</th><th>Actions</th></tr>
           </thead>
           <tbody>
             ${exams.map(e => `
               <tr>
-                <td>${esc(e.titre)}</td>
-                <td>${esc(nomClasseLisible(e.classeId))}</td>
-                <td>${Number(e.dureeMinutes || 30)} min</td>
-                <td>${parseQuestions(e).length}</td>
+                <td>${renderExamDetailedCards(e, true)}</td>
                 <td>
                   <div class="actions">
                     <button class="btn secondary" type="button" data-edit-exam="${esc(e.id)}">Modifier</button>
@@ -2448,12 +2581,10 @@ async function renderTeacherExams(){
                   </div>
                 </td>
               </tr>
-            `).join("") || '<tr><td colspan="5">Aucun examen.</td></tr>'}
+            `).join("") || '<tr><td colspan="2">Aucun examen.</td></tr>'}
           </tbody>
         </table>
       </div>
-      <div id="recordFormArea"></div>
-      <div id="examExtra"></div>
     </div>
   `;
 
@@ -2595,7 +2726,7 @@ async function startExam(exam, existing){
       etudiantId: currentUser.uid,
       etudiantEmail: currentUser.email || "",
       classeId: exam.classeId || "",
-      professeurUid: exam.professeurUid || "",
+      professeurUid: exam.professeurUid || exam.professeurId || "",
       debutMs: start,
       finMs: start + duration,
       dureeMinutes: Number(exam.dureeMinutes || 30),
@@ -2795,12 +2926,7 @@ async function renderNotesCours(){
         return;
       }
       notes = (await getDocs(query(collection(db, "notes_cours"), where("classeId", "==", cl)))).docs.map(d => ({ id: d.id, ...d.data() }));
-      const maintenant = Date.now();
-      notes = notes.filter(n => {
-        const debut = n.dateDebut ? new Date(n.dateDebut).getTime() : 0;
-        const fin = n.dateLimite ? new Date(n.dateLimite).getTime() : Infinity;
-        return (!Number.isNaN(debut) && !Number.isNaN(fin) && maintenant >= debut && maintenant <= fin);
-      });
+      notes = notes.filter(n => isWithinDateWindow(n));
     }
   }catch(e){
     $("pageContent").innerHTML = `<div class="card"><div class="message error">${esc(friendly(e))}</div></div>`;
@@ -2810,7 +2936,7 @@ async function renderNotesCours(){
   $("pageContent").innerHTML = `
     <div class="card">
       <div class="page-head">
-        <div><h3>Notes de cours</h3></div>
+        <div><h3>Notes de cours (${notes.length})</h3></div>
         ${teacher ? '<button id="newNote" class="btn primary" type="button">＋ Ajouter une note</button>' : ""}
       </div>
       <div id="noteFormArea"></div>
@@ -2820,7 +2946,7 @@ async function renderNotesCours(){
         return `
           <article class="course-note">
             <h3>${esc(n.titre || "")}</h3>
-            <p class="muted">Classe : ${esc(nomClasseLisible(n.classeId))} · ${esc(n.matiereId || "")}</p>
+            <p class="muted">Classe : ${esc(nomClasseLisible(n.classeId))} · ${esc(nomMatiereLisible(n.matiereId))}</p>
             <div class="course-text" id="noteText${esc(n.id)}">${esc(n.contenu || "")}</div>
             ${n.audioDriveUrl ? renderDriveAudioBlock(n.audioDriveUrl) : ""}
             ${n.youtubeUrl ? renderYouTubeBlock(n.youtubeUrl) : ""}
@@ -2898,10 +3024,7 @@ async function noteForm(n){
     const allClasses = clsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
     matieresDisponibles = matSnap.docs.map(d => ({ id: d.id, ...d.data() }));
     if(isProfessor() && !isAdmin()){
-      const affSnap = await getDocs(query(collection(db, "affectations"), where("professeurUid", "==", currentUser.uid)));
-      const assignedClassIds = affSnap.docs.map(d => d.data().classeId).filter(Boolean);
-      const userClassIds = Array.isArray(currentProfile?.classIds) ? currentProfile.classIds : [];
-      const allowedIds = [...new Set([...assignedClassIds, ...userClassIds])];
+      const allowedIds = await getProfessorClassIds();
       classesDisponibles = allowedIds.length > 0 ? allClasses.filter(c => allowedIds.includes(c.id) || allowedIds.includes(c.code)) : allClasses;
     }else{
       classesDisponibles = allClasses;
@@ -2962,6 +3085,8 @@ async function noteForm(n){
         photosLiens,
         professeurUid: n?.professeurUid || currentUser.uid,
         professeurId: n?.professeurId || currentUser.uid,
+        publie: n?.publie !== undefined ? n.publie : true,
+        statut: n?.statut || "publie",
         updatedAt: stamp()
       };
       if(!data.titre || !data.classeId) throw new Error("Titre et classe obligatoires.");
@@ -3109,9 +3234,12 @@ async function renderBulletin(){
     const latestBulletin = publishedBulletins[0] || null;
 
     const rows = myResults.map(r => {
-      const mObj = matMap[r.matiereId] || { nom: r.matiereId || "Matière", coefficient: 1 };
+      const mObj = matMap[r.matiereId] || { nom: nomMatiereLisible(r.matiereId), coefficient: 1 };
       const coef = getCoef(r, mObj);
       const moy20 = computeStudentNote20(r);
+      const note100 = r.note100 !== undefined && r.note100 !== "" && Number.isFinite(Number(r.note100))
+        ? Number(r.note100)
+        : (moy20 !== null ? (moy20 / 20) * 100 : null);
       const pointsPond = moy20 !== null ? moy20 * coef : 0;
       return {
         ...r,
@@ -3119,6 +3247,7 @@ async function renderBulletin(){
         profNom: nomUtilisateurLisible(r.professeurUid || r.professeurId),
         coef,
         moy20,
+        note100,
         pointsPond
       };
     }).filter(x => x.moy20 !== null);
@@ -3128,35 +3257,8 @@ async function renderBulletin(){
     const computedMoy20 = totalCoef > 0 ? (totalPoints / totalCoef) : (latestBulletin?.moyenne !== undefined ? Number(latestBulletin.moyenne) : null);
     const computedMoy100 = computedMoy20 !== null ? ((computedMoy20 / 20) * 100) : null;
 
-    // Rang réel dans la classe si disponible
-    let rankText = "Non disponible";
     const cl = currentProfile?.classeId || "";
     const activePeriod = latestBulletin?.periode || rows[0]?.periode || "";
-    if(cl){
-      try{
-        const classResSnap = await getDocs(query(collection(db, "resultats"), where("classeId", "==", cl)));
-        const byStudent = {};
-        classResSnap.docs.forEach(d => {
-          const r = d.data();
-          if(activePeriod && r.periode && String(r.periode) !== String(activePeriod)) return;
-          const m = computeStudentNote20(r);
-          const c = getCoef(r, matMap[r.matiereId]);
-          if(m === null || !r.etudiantId) return;
-          if(!byStudent[r.etudiantId]) byStudent[r.etudiantId] = { pts: 0, coef: 0 };
-          byStudent[r.etudiantId].pts += m * c;
-          byStudent[r.etudiantId].coef += c;
-        });
-        const ranking = Object.entries(byStudent)
-          .filter(([, v]) => v.coef > 0)
-          .map(([sid, v]) => ({ sid, avg: v.pts / v.coef }))
-          .sort((a, b) => b.avg - a.avg);
-        if(ranking.length > 0){
-          const pos = ranking.findIndex(x => x.sid === currentUser.uid);
-          if(pos >= 0) rankText = `${pos + 1}e / ${ranking.length}`;
-        }
-      }catch(e){}
-    }
-
     const studentName = [currentProfile.prenom, currentProfile.nom].filter(Boolean).join(" ") || currentUser.email;
     const studentCode = currentProfile.matricule || currentProfile.codeEleve || currentUser.uid.slice(0, 8).toUpperCase();
 
@@ -3174,21 +3276,23 @@ async function renderBulletin(){
               <div>
                 <h3 style="margin:0;">${esc(schoolInfo.nom)}</h3>
                 <div class="muted" style="font-size:12px;">${esc(schoolInfo.adresse)} · ${esc(schoolInfo.email)}</div>
-                <div style="font-size:12px;font-weight:700;color:var(--b2);margin-top:2px;">Année scolaire : ${esc(latestBulletin?.anneeAcademique || schoolInfo.anneeScolaire)} · Période : ${esc(activePeriod || "Période en cours")}</div>
+                <div style="font-size:12px;font-weight:700;color:var(--b2);margin-top:2px;">Année académique : ${esc(latestBulletin?.anneeAcademique || schoolInfo.anneeScolaire)} · Période : ${esc(activePeriod || "Période en cours")}</div>
               </div>
-            </div>
-            <div style="font-size:13px;">
-              <div><b>Élève :</b> ${esc(studentName)}</div>
-              <div><b>Identifiant :</b> ${esc(studentCode)}</div>
-              <div><b>Classe :</b> ${esc(nomClasseLisible(cl))}</div>
             </div>
           </div>
 
-          <div class="stats-grid">
-            <div class="stat"><small>Moyenne générale (/20)</small><strong>${computedMoy20 !== null ? computedMoy20.toFixed(2) : "—"}</strong></div>
-            <div class="stat"><small>Moyenne générale (/100)</small><strong>${computedMoy100 !== null ? computedMoy100.toFixed(1) : "—"}</strong></div>
-            <div class="stat"><small>Total points pondérés</small><strong style="font-size:20px;">${totalCoef > 0 ? totalPoints.toFixed(2) : "—"} / ${(totalCoef * 20) || "—"}</strong></div>
-            <div class="stat"><small>Rang</small><strong style="font-size:20px;">${esc(rankText)}</strong></div>
+          <div class="bulletin-meta-grid">
+            <div class="bulletin-meta-card"><b>Nom et prénom de l'élève</b>${esc(studentName)}</div>
+            <div class="bulletin-meta-card"><b>Classe</b>${esc(nomClasseLisible(cl))}</div>
+            <div class="bulletin-meta-card"><b>Année académique</b>${esc(latestBulletin?.anneeAcademique || schoolInfo.anneeScolaire)}</div>
+            <div class="bulletin-meta-card"><b>Identifiant élève</b>${esc(studentCode)}</div>
+          </div>
+
+          <div class="bulletin-summary-grid">
+            <div class="bulletin-summary-box"><small>Moyenne générale (/20)</small><strong>${computedMoy20 !== null ? computedMoy20.toFixed(2) + " / 20" : "—"}</strong></div>
+            <div class="bulletin-summary-box"><small>Moyenne générale (/100)</small><strong>${computedMoy100 !== null ? computedMoy100.toFixed(1) + " / 100" : "—"}</strong></div>
+            <div class="bulletin-summary-box"><small>Total points pondérés</small><strong>${totalCoef > 0 ? totalPoints.toFixed(2) + " / " + (totalCoef * 20) : "—"}</strong></div>
+            <div class="bulletin-summary-box"><small>Décision / Résultat</small><strong style="font-size:15px;">${esc(latestBulletin?.decisionConseil || (computedMoy20 !== null ? (computedMoy20 >= 10 ? "Passable / Validé" : "À renforcer") : "—"))}</strong></div>
           </div>
 
           <div class="table-wrap">
@@ -3196,25 +3300,25 @@ async function renderBulletin(){
               <thead>
                 <tr>
                   <th>Matière</th>
-                  <th>Devoir (/20)</th>
-                  <th>Examen (/20)</th>
-                  <th>Contrôle continu (/20)</th>
-                  <th>Moyenne (/20)</th>
+                  <th>Professeur</th>
+                  <th>Note obtenue (/20)</th>
+                  <th>Note max.</th>
+                  <th>Convertie (/20)</th>
+                  <th>Convertie (/100)</th>
                   <th>Coef.</th>
-                  <th>Points pondérés</th>
                   <th>Appréciation</th>
                 </tr>
               </thead>
               <tbody>
                 ${rows.map(r => `
                   <tr>
-                    <td><strong>${esc(r.matiereNom)}</strong><div class="muted" style="font-size:11px;">${esc(r.profNom)}</div></td>
-                    <td>${r.noteDevoir !== undefined && r.noteDevoir !== "" ? esc(String(r.noteDevoir)) : "—"}</td>
-                    <td>${r.noteExamen !== undefined && r.noteExamen !== "" ? esc(String(r.noteExamen)) : "—"}</td>
-                    <td>${r.noteContinue !== undefined && r.noteContinue !== "" ? esc(String(r.noteContinue)) : "—"}</td>
-                    <td><strong>${r.moy20.toFixed(2)}</strong></td>
+                    <td><strong>${esc(r.matiereNom)}</strong></td>
+                    <td>${esc(r.profNom)}</td>
+                    <td>${r.noteExamen !== undefined && r.noteExamen !== "" ? esc(String(r.noteExamen)) : (r.noteDevoir !== undefined && r.noteDevoir !== "" ? esc(String(r.noteDevoir)) : r.moy20.toFixed(2))}</td>
+                    <td>20</td>
+                    <td><strong>${r.moy20.toFixed(2)} / 20</strong></td>
+                    <td>${r.note100 !== null ? r.note100.toFixed(1) + " / 100" : "—"}</td>
                     <td>${r.coef}</td>
-                    <td><strong>${r.pointsPond.toFixed(2)}</strong></td>
                     <td>${esc(r.commentaire || "—")}</td>
                   </tr>
                 `).join("") || '<tr><td colspan="8">Aucune note enregistrée pour le moment.</td></tr>'}
@@ -3224,8 +3328,8 @@ async function renderBulletin(){
 
           ${latestBulletin ? `
             <div class="notice" style="margin-top:14px;">
-              <div><b>Observations de l'administration :</b> ${esc(latestBulletin.observationsAdmin || latestBulletin.appreciation || "—")}</div>
-              <div style="margin-top:4px;"><b>Décision du conseil de classe :</b> ${esc(latestBulletin.decisionConseil || "—")}</div>
+              <div><b>Appréciation / Observations :</b> ${esc(latestBulletin.observationsAdmin || latestBulletin.appreciation || "—")}</div>
+              <div style="margin-top:4px;"><b>Décision ou résultat final :</b> ${esc(latestBulletin.decisionConseil || "—")}</div>
             </div>
           ` : ""}
 
@@ -3251,8 +3355,22 @@ async function renderBulletin(){
 
 async function loadTeacherAdminBulletins(schoolInfo){
   try{
-    const snap = await getDocs(collection(db, "bulletins"));
-    const bulletins = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    let bulletins = [];
+    if(isAdmin()){
+      const snap = await getDocs(collection(db, "bulletins"));
+      bulletins = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    }else if(isProfessor()){
+      const profClassIds = await getProfessorClassIds();
+      if(profClassIds.length > 0){
+        const snaps = await Promise.all(
+          profClassIds.map(cid => getDocs(query(collection(db, "bulletins"), where("classeId", "==", cid))))
+        );
+        const map = new Map();
+        snaps.forEach(s => s.docs.forEach(d => map.set(d.id, { id: d.id, ...d.data() })));
+        bulletins = Array.from(map.values());
+      }
+    }
+
     const container = $("bulletinsListContainer");
     if(!container) return;
 
@@ -3285,7 +3403,7 @@ async function loadTeacherAdminBulletins(schoolInfo){
                   <div class="actions">
                     <button class="btn secondary" type="button" data-edit-bulletin="${esc(b.id)}">Modifier</button>
                     ${isAdmin() ? `<button class="btn ${b.publie ? "danger" : "success"}" type="button" data-toggle-pub="${esc(b.id)}" data-current-pub="${!!b.publie}">${b.publie ? "Retirer" : "Publier"}</button>` : ""}
-                    <button class="btn danger" type="button" data-del-bulletin="${esc(b.id)}">Supprimer</button>
+                    ${isAdmin() ? `<button class="btn danger" type="button" data-del-bulletin="${esc(b.id)}">Supprimer</button>` : ""}
                   </div>
                 </td>
               </tr>
@@ -3447,7 +3565,7 @@ window.cflpScheduleCache = window.cflpScheduleCache || {};
 function scheduleLabelDate(value){ if(!value) return "—"; const d = new Date(value + "T12:00:00"); return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString("fr-FR", { weekday: "long", day: "2-digit", month: "long", year: "numeric" }); }
 function scheduleTimeRange(r){ return `${esc(r.heureDebut || "—")} – ${esc(r.heureFin || "—")}`; }
 function scheduleClassName(id){ return nomClasseLisible(id); }
-function scheduleSubjectName(id){ const s = window.cflpScheduleCache.matieres || []; const m = s.find(x => x.id === id || x.code === id); return m ? (m.nom || m.titre || m.code || m.id) : (id || "Non défini"); }
+function scheduleSubjectName(id){ return nomMatiereLisible(id); }
 function scheduleTeacherName(id){ return nomUtilisateurLisible(id); }
 function scheduleCanManage(){ return isAdmin(); }
 
@@ -3465,12 +3583,23 @@ async function renderSchedule(page){
         const snap = await getDocs(query(collection(db, collectionName), where("classeId", "==", cl)));
         scheduleDocs = snap.docs;
       }
+    }else if(isProfessor() && !isAdmin()){
+      const uid = currentUser?.uid || "";
+      const profClassIds = await getProfessorClassIds();
+      const queries = [getDocs(query(collection(db, collectionName), where("professeurUid", "==", uid)))];
+      profClassIds.forEach(cid => {
+        queries.push(getDocs(query(collection(db, collectionName), where("classeId", "==", cid))));
+      });
+      const snaps = await Promise.all(queries);
+      const map = new Map();
+      snaps.forEach(s => s.docs.forEach(d => map.set(d.id, d)));
+      scheduleDocs = Array.from(map.values());
     }else{
       const snap = await getDocs(collection(db, collectionName));
       scheduleDocs = snap.docs;
     }
     let teachers = [];
-    if(isAdmin() || isProfessor()){
+    if(isAdmin()){
       try{
         const teacherSnap = await getDocs(collection(db, "users"));
         teachers = teacherSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(u => u.role === "professeur");
@@ -3492,7 +3621,6 @@ async function renderSchedule(page){
 function drawSchedulePage(page){
   const isCourse = page === "horaire_cours";
   const title = isCourse ? "Horaires des cours" : "Horaires des examens";
-  const state = window.cflpScheduleState[page];
   const cache = window.cflpScheduleCache[page];
   if(!cache) return;
   let records = [...cache.records];
@@ -3502,18 +3630,13 @@ function drawSchedulePage(page){
     records = records.filter(r => cl && String(r.classeId || "") === cl);
   }else if(isProfessor() && !isAdmin()){
     const uid = currentUser?.uid || "";
-    const assignedClassIds = Array.isArray(currentProfile?.classIds) ? currentProfile.classIds.map(String) : [];
-    records = records.filter(r => {
-      const matchTeacher = String(r.professeurUid || "") === uid || String(r.professeurId || "") === uid;
-      const matchClass = assignedClassIds.length > 0 && assignedClassIds.includes(String(r.classeId || ""));
-      return matchTeacher || matchClass;
-    });
+    records = records.filter(r => String(r.professeurUid || "") === uid || String(r.professeurId || "") === uid || Boolean(r.classeId));
   }
 
   $("pageContent").innerHTML = `
     <div class="card">
       <div class="page-head">
-        <div><h3>${isCourse ? "🗓️" : "📝"} ${esc(title)}</h3></div>
+        <div><h3>${isCourse ? "🗓️" : "📝"} ${esc(title)} (${records.length})</h3></div>
         ${isAdmin() ? '<button class="btn primary" type="button" id="scheduleAdd">＋ Ajouter un emploi du temps</button>' : ""}
       </div>
       <div id="scheduleFormArea"></div>
@@ -3529,7 +3652,7 @@ function drawSchedulePage(page){
                 <td>${scheduleTimeRange(r)}</td>
                 <td><strong>${esc(r.titre || scheduleSubjectName(r.matiereId))}</strong></td>
                 <td>${esc(scheduleClassName(r.classeId))}</td>
-                <td>${esc(scheduleTeacherName(r.professeurUid))}</td>
+                <td>${esc(scheduleTeacherName(r.professeurUid || r.professeurId))}</td>
                 <td>${esc(r.salle || "—")}</td>
                 <td>
                   <div class="actions">
