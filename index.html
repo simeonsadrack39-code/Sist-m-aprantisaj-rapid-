@@ -935,7 +935,6 @@ const navItems = [
   ["accueil", "🏠 Accueil"],
   ["annonces", "📢 Annonces"],
   ["messages", "✉️ Messages"],
-  ["historique", "🕒 Historique"],
   ["etudiants", "🎓 Étudiants"],
   ["eleves", "👨‍🎓 Élèves"],
   ["professeurs", "👨‍🏫 Professeurs"],
@@ -980,16 +979,43 @@ function normalizeAnnonceCategory(annonce){
   if(rawCible === "tous") return "tous";
   return "non_categorisee";
 }
-
 function canViewAnnonce(annonce){
   if(!annonce) return false;
   if(isAdmin()) return true;
+
   const cat = normalizeAnnonceCategory(annonce);
-  if(isStudent()) return cat === "etudiants" || cat === "tous";
-  if(isProfessor()) return cat === "professeurs" || cat === "tous";
+
+  if(isStudent()) return cat === "etudiants";
+  if(isProfessor()) return cat === "professeurs";
+
   return false;
 }
+async function getAnnoncesAutorisees(){
+  const ref = collection(db, "annonces");
 
+  if(isAdmin()){
+    return await getDocs(ref);
+  }
+
+  if(isStudent()){
+    return await getDocs(query(
+      ref,
+      where("categorie", "==", "etudiants")
+    ));
+  }
+
+  if(isProfessor()){
+    return await getDocs(query(
+      ref,
+      where("categorie", "==", "professeurs")
+    ));
+  }
+
+  return await getDocs(query(
+    ref,
+    where("categorie", "==", "__aucune_categorie__")
+  ));
+}
 function getSeenMapKey(uid){
   return "inlv_seen_v2_" + uid;
 }
@@ -1058,7 +1084,7 @@ async function updateNotificationCounts(){
 
   let annCount = 0;
   try{
-    const aSnap = await getDocs(collection(db, "annonces"));
+    const aSnap = await getAnnoncesAutorisees();
     const now = Date.now();
     annCount = aSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(a => {
       const debut = a.dateDebut ? new Date(a.dateDebut).getTime() : 0;
@@ -1218,7 +1244,6 @@ async function openPage(page, pushHist = true){
       accueil: "Tableau de bord INLV",
       annonces: "Annonces officielles",
       messages: "Messagerie académique",
-      historique: "Historique personnel",
       examens: "Examens chronométrés",
       notes_cours: "Notes de cours",
       utilisateurs: "Gestion des utilisateurs",
@@ -1235,7 +1260,6 @@ async function openPage(page, pushHist = true){
 
     if(page === "accueil") return await renderDashboard();
     if(page === "messages") return await renderMessages();
-    if(page === "historique") return await renderActivityHistory();
     if(page === "examens") return await renderExams();
     if(page === "notes_cours") return await renderNotesCours();
     if(page === "horaire_cours" || page === "horaire_examens") return await renderSchedule(page);
@@ -1284,7 +1308,7 @@ async function renderDashboard(){
   html += renderRedNotificationStrip();
 
   try{
-    const annSnap = await getDocs(collection(db, "annonces"));
+    const snap = await getAnnoncesAutorisees();
     const now = Date.now();
     const activeAnnonces = annSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(a => {
       const debut = a.dateDebut ? new Date(a.dateDebut).getTime() : 0;
@@ -1344,7 +1368,6 @@ async function renderDashboard(){
     html += `<div class="dashboard-grid">`
       + dash("👥", "Utilisateurs", "Approuver les comptes, attribuer les rôles et classes.", "utilisateurs")
       + dash("✉️", "Messages", "Communiquer avec les professeurs et les élèves.", "messages", notificationCounts.messages || 0)
-      + dash("🕒", "Historique personnel", "Consulter votre journal personnel d'actions.", "historique")
       + dash("📚", "Bibliothèque numérique", "Ajouter, modifier et organiser les documents.", "documents")
       + dash("🎓", "Carnet / Bulletin", "Gérer, calculer et publier les bulletins PDF.", "bulletin")
       + dash("🏫", "Classes", "Organiser les classes.", "classes")
@@ -1379,7 +1402,6 @@ async function renderDashboard(){
 
     html += `<div class="dashboard-grid">`
       + dash("✉️", "Messages", "Écrire à l'administrateur et aux élèves de vos classes.", "messages", notificationCounts.messages || 0)
-      + dash("🕒", "Historique privé", "Consulter uniquement vos propres actions enregistrées.", "historique")
       + dash("📚", "Bibliothèque numérique", "Consulter et télécharger les documents autorisés.", "documents")
       + dash("📢", "Annonces", "Consulter les annonces destinées aux professeurs.", "annonces", notificationCounts.annonces || 0)
       + dash("📑", "Devoirs", "Créer et gérer vos devoirs.", "devoirs")
@@ -1414,7 +1436,6 @@ async function renderDashboard(){
 
     html += `<div class="dashboard-grid">`
       + dash("✉️", "Messages", "Contacter l'administration et les professeurs de votre classe.", "messages", notificationCounts.messages || 0)
-      + dash("🕒", "Historique personnel", "Consulter votre activité personnelle.", "historique")
       + dash("📚", "Bibliothèque numérique", "Consulter et télécharger les documents de votre classe.", "documents", notificationCounts.documents || 0)
       + dash("📢", "Annonces", "Consulter les annonces officielles.", "annonces", notificationCounts.annonces || 0)
       + dash("📑", "Mes devoirs", "Consulter et remettre vos devoirs.", "devoirs", notificationCounts.devoirs || 0)
@@ -1688,7 +1709,7 @@ async function renderModule(m){
 
   try{
     if(isAdmin()){
-      records = (await getDocs(collection(db, m.collection))).docs.map(d => ({ id: d.id, ...d.data() }));
+      records = (await getAnnoncesAutorisees()).docs.map(d => ({ id: d.id, ...d.data() }));
     }else if(["devoirs", "examens", "videos", "documents", "notes_cours"].includes(m.id)){
       const cl = currentProfile?.classeId;
       if(isStudent()){
@@ -1719,11 +1740,30 @@ async function renderModule(m){
         const fin = a.dateLimite ? new Date(a.dateLimite).getTime() : Infinity;
         return now >= debut && now <= fin && canViewAnnonce(a);
       });
-    }else if(m.id === "remises"){
-      const q = role === "professeur"
-        ? query(collection(db, m.collection), where("professeurUid", "==", uid))
-        : query(collection(db, m.collection), where("etudiantId", "==", uid));
-      records = (await getDocs(q)).docs.map(d => ({ id: d.id, ...d.data() }));
+}else if(m.id === "remises"){
+  if(role === "professeur"){
+    const [byUidSnap, byIdSnap] = await Promise.all([
+      getDocs(query(collection(db, m.collection), where("professeurUid", "==", uid))),
+      getDocs(query(collection(db, m.collection), where("professeurId", "==", uid)))
+    ]);
+
+    const merged = new Map();
+
+    byUidSnap.docs.forEach(d => {
+      merged.set(d.id, { id: d.id, ...d.data() });
+    });
+
+    byIdSnap.docs.forEach(d => {
+      merged.set(d.id, { id: d.id, ...d.data() });
+    });
+
+    records = Array.from(merged.values());
+  }else{
+    records = (await getDocs(query(
+      collection(db, m.collection),
+      where("etudiantId", "==", uid)
+    ))).docs.map(d => ({ id: d.id, ...d.data() }));
+  }
     }else if(m.id === "resultats"){
       const q = role === "professeur"
         ? query(collection(db, m.collection), where("professeurUid", "==", uid))
@@ -1739,13 +1779,26 @@ async function renderModule(m){
 
   let devoirsById = {};
   if(m.id === "remises" && (isAdmin() || role === "professeur")){
-    try{
-      const devSnap = isAdmin()
-        ? await getDocs(collection(db, "devoirs"))
-        : await getDocs(query(collection(db, "devoirs"), where("professeurUid", "==", uid)));
-      devSnap.docs.forEach(d => { devoirsById[d.id] = { id: d.id, ...d.data() }; });
-    }catch(e){}
+  try{
+    if(isAdmin()){
+      const devSnap = await getDocs(collection(db, "devoirs"));
+      devSnap.docs.forEach(d => {
+        devoirsById[d.id] = { id: d.id, ...d.data() };
+      });
+    }else{
+      const [byUidSnap, byIdSnap] = await Promise.all([
+        getDocs(query(collection(db, "devoirs"), where("professeurUid", "==", uid))),
+        getDocs(query(collection(db, "devoirs"), where("professeurId", "==", uid)))
+      ]);
+
+      [...byUidSnap.docs, ...byIdSnap.docs].forEach(d => {
+        devoirsById[d.id] = { id: d.id, ...d.data() };
+      });
+    }
+  }catch(e){
+    console.error("Erreur chargement des devoirs associés :", e);
   }
+}
 
   let studentRemises = [];
   if(isStudent() && m.id === "devoirs"){
