@@ -1080,7 +1080,6 @@ const navItems = [
   ["accueil", "🏠 Accueil"],
   ["annonces", "📢 Annonces"],
   ["messages", "✉️ Messages"],
-  ["historique", "🕒 Mon historique"],
   ["etudiants", "🎓 Étudiants"],
   ["eleves", "👨‍🎓 Élèves"],
   ["professeurs", "👨‍🏫 Professeurs"],
@@ -1106,9 +1105,8 @@ const navItems = [
   ["configuration", "⚙️ Configuration"]
 ];
 
-const studentPages = ["accueil","annonces","messages","historique","devoirs","examens","notes_cours","remises","resultats","bulletin","videos","documents","horaire_cours","horaire_examens"];
-const teacherPages = ["accueil","annonces","messages","historique","devoirs","examens","notes_cours","remises","resultats","bulletin","videos","documents","horaire_cours","horaire_examens"];
-
+const studentPages = ["accueil","annonces","messages","devoirs","examens","notes_cours","remises","resultats","bulletin","videos","documents","horaire_cours","horaire_examens"];
+const teacherPages = ["accueil","annonces","messages","devoirs","examens","notes_cours","remises","resultats","bulletin","videos","documents","horaire_cours","horaire_examens"];
 function normalizeAnnonceCategory(annonce){
   const rawCat = String(annonce?.categorie || "").trim().toLowerCase();
   if(rawCat){
@@ -1203,37 +1201,33 @@ async function updateNotificationCounts(){
   const seenBulletins = getSeenSet("bulletin");
 
   let unreadMessagesCount = 0;
-  try{
-    if(isAdmin()){
-      const mSnap = await getDocs(query(collection(db, "messages"), limit(120)));
-      unreadMessagesCount = mSnap.docs.filter(d => {
-        const x = d.data();
-        return x.senderUid !== uid && (!Array.isArray(x.readBy) || !x.readBy.includes(uid));
-      }).length;
-    }else if(isProfessor()){
-      const [byProf, byRec] = await Promise.all([
-        getDocs(query(collection(db, "messages"), where("professeurUid", "==", uid), limit(120))),
-        getDocs(query(collection(db, "messages"), where("recipientUid", "==", uid), limit(120)))
-      ]);
-      const mMap = new Map();
-      [...byProf.docs, ...byRec.docs].forEach(d => mMap.set(d.id, d.data()));
-      unreadMessagesCount = Array.from(mMap.values()).filter(x => {
-        return x.senderUid !== uid && (!Array.isArray(x.readBy) || !x.readBy.includes(uid));
-      }).length;
-    }else if(isStudent()){
-      const [byStu, byRec] = await Promise.all([
-        getDocs(query(collection(db, "messages"), where("studentUid", "==", uid), limit(120))),
-        getDocs(query(collection(db, "messages"), where("recipientUid", "==", uid), limit(120)))
-      ]);
-      const mMap = new Map();
-      [...byStu.docs, ...byRec.docs].forEach(d => mMap.set(d.id, d.data()));
-      unreadMessagesCount = Array.from(mMap.values()).filter(x => {
-        return x.senderUid !== uid && (!Array.isArray(x.readBy) || !x.readBy.includes(uid));
-      }).length;
-    }
-  }catch(e){
-    unreadMessagesCount = 0;
-  }
+try{
+  const [sentSnap, receivedSnap] = await Promise.all([
+    getDocs(query(
+      collection(db, "messages"),
+      where("senderUid", "==", uid),
+      limit(120)
+    )),
+    getDocs(query(
+      collection(db, "messages"),
+      where("recipientUid", "==", uid),
+      limit(120)
+    ))
+  ]);
+
+  const mMap = new Map();
+  [...sentSnap.docs, ...receivedSnap.docs].forEach(d => {
+    mMap.set(d.id, d.data());
+  });
+
+  unreadMessagesCount = Array.from(mMap.values()).filter(x =>
+    x.senderUid !== uid &&
+    (!Array.isArray(x.readBy) || !x.readBy.includes(uid))
+  ).length;
+
+}catch(e){
+  unreadMessagesCount = 0;
+}
 
   let annCount = 0;
   try{
@@ -1393,7 +1387,6 @@ async function openPage(page, pushHist = true){
       accueil: "Tableau de bord INLV",
       annonces: "Annonces officielles",
       messages: "Messagerie académique",
-      historique: "Mon historique personnel",
       examens: "Examens chronométrés",
       notes_cours: "Notes de cours",
       utilisateurs: "Gestion des utilisateurs",
@@ -1410,7 +1403,6 @@ async function openPage(page, pushHist = true){
 
     if(page === "accueil") return await renderDashboard();
     if(page === "messages") return await renderMessages();
-    if(page === "historique") return await renderActivityHistory();
     if(page === "examens") return await renderExams();
     if(page === "notes_cours") return await renderNotesCours();
     if(page === "horaire_cours" || page === "horaire_examens") return await renderSchedule(page);
@@ -1626,57 +1618,78 @@ async function renderMessages(){
     allUsers.forEach(u => {
       cacheNomsUtilisateurs[u.id] = [u.nom, u.prenom].filter(Boolean).join(" ") || u.email || u.id;
     });
+    const [sentSnap, receivedSnap] = await Promise.all([
+      getDocs(query(
+        collection(db, "messages"),
+        where("senderUid", "==", uid),
+        limit(120)
+      )),
+      getDocs(query(
+        collection(db, "messages"),
+        where("recipientUid", "==", uid),
+        limit(120)
+      ))
+    ]);
+
+    const mMap = new Map();
+    [...sentSnap.docs, ...receivedSnap.docs].forEach(d => {
+      mMap.set(d.id, { id: d.id, ...d.data() });
+    });
+    msgs = Array.from(mMap.values());
 
     if(isAdmin()){
-      const snap = await getDocs(query(collection(db, "messages"), limit(120)));
-      msgs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      recipients = allUsers.filter(u => ["professeur", "eleve", "etudiant"].includes(u.role));
+      recipients = allUsers.filter(u =>
+        ["professeur", "eleve", "etudiant"].includes(u.role)
+      );
     }else if(isProfessor()){
-      const [s1, s2, s3] = await Promise.all([
-        getDocs(query(collection(db, "messages"), where("professeurUid", "==", uid), limit(120))),
-        getDocs(query(collection(db, "messages"), where("recipientUid", "==", uid), limit(120))),
-        getDocs(query(collection(db, "messages"), where("senderUid", "==", uid), limit(120)))
-      ]);
-      const mMap = new Map();
-      [...s1.docs, ...s2.docs, ...s3.docs].forEach(d => mMap.set(d.id, { id: d.id, ...d.data() }));
-      msgs = Array.from(mMap.values());
-
       const profClasses = await getProfessorClassIds();
+
       recipients = allUsers.filter(u => {
         if(u.role === "administrateur") return true;
+
         if(["eleve", "etudiant"].includes(u.role)){
-          return profClasses.length > 0 && u.classeId && profClasses.includes(u.classeId);
+          return profClasses.length > 0 &&
+            u.classeId && profClasses.includes(u.classeId);
         }
+
         return false;
       });
     }else if(isStudent()){
-      const [s1, s2, s3] = await Promise.all([
-        getDocs(query(collection(db, "messages"), where("studentUid", "==", uid), limit(120))),
-        getDocs(query(collection(db, "messages"), where("recipientUid", "==", uid), limit(120))),
-        getDocs(query(collection(db, "messages"), where("senderUid", "==", uid), limit(120)))
-      ]);
-      const mMap = new Map();
-      [...s1.docs, ...s2.docs, ...s3.docs].forEach(d => mMap.set(d.id, { id: d.id, ...d.data() }));
-      msgs = Array.from(mMap.values());
-
       const myClass = currentProfile?.classeId || "";
       const profIdsInClass = new Set();
+
       if(myClass){
         try{
-          const affSnap = await getDocs(query(collection(db, "affectations"), where("classeId", "==", myClass)));
-          affSnap.docs.forEach(d => { if(d.data().professeurUid) profIdsInClass.add(d.data().professeurUid); });
+          const affSnap = await getDocs(query(
+            collection(db, "affectations"),
+            where("classeId", "==", myClass)
+          ));
+
+          affSnap.docs.forEach(d => {
+            if(d.data().professeurUid){
+              profIdsInClass.add(d.data().professeurUid);
+            }
+          });
         }catch(e){}
       }
+
       recipients = allUsers.filter(u => {
         if(u.role === "administrateur") return true;
+
         if(u.role === "professeur"){
-          const pClasses = Array.isArray(u.classIds) ? u.classIds : (u.classeId ? [u.classeId] : []);
-          return profIdsInClass.has(u.id) || (myClass && pClasses.includes(myClass));
+          const pClasses = Array.isArray(u.classIds)
+            ? u.classIds
+            : (u.classeId ? [u.classeId] : []);
+
+          return profIdsInClass.has(u.id) ||
+            (myClass && pClasses.includes(myClass));
         }
+
         return false;
       });
     }
   }catch(e){
+
     $("pageContent").innerHTML = `<div class="card"><div class="message error">${esc(friendly(e))}</div></div>`;
     return;
   }
@@ -1733,12 +1746,30 @@ async function renderMessages(){
               ${isUnread ? ' · <span class="badge wait">Non lu</span>' : ' · <span class="badge">Lu</span>'}
             </div>
             <p style="margin:8px 0 0;white-space:pre-wrap;">${esc(m.texte || "")}</p>
+${m.senderUid === uid ? `
+  <button class="btn danger" type="button"
+    data-delete-message="${esc(m.id)}">
+    Supprimer
+  </button>
+` : ""}
           </div>
         `;
       }).join("") : '<p class="muted">Aucun message pour le moment.</p>'}
     </div>
   `;
+$("pageContent").querySelectorAll("[data-delete-message]").forEach(b => {
+  b.onclick = async () => {
+    if(!confirm("Voulez-vous supprimer définitivement ce message ?")) return;
 
+    try{
+      await deleteDoc(doc(db, "messages", b.dataset.deleteMessage));
+      toast("Message supprimé.");
+      await renderMessages();
+    }catch(e){
+      toast(friendly(e), true);
+    }
+  };
+});
   $("sendMessageForm").onsubmit = async e => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
@@ -3266,7 +3297,15 @@ async function renderBulletin(){
       <div class="card">
         <div class="page-head">
           <div><h3>🎓 Carnet de notes & Bulletin scolaire</h3></div>
-          <button id="printStudentBulletinBtn" class="btn primary no-print" type="button">📄 Télécharger / Imprimer en PDF</button>
+          <button id="printStudentBulletinBtn"
+  class="btn primary no-print"
+  type="button"
+  ${latestBulletin?.telechargePar === currentUser.uid ? "disabled" : ""}
+>
+  ${latestBulletin?.telechargePar === currentUser.uid
+    ? "Bulletin déjà téléchargé"
+    : "📄 Télécharger / Imprimer en PDF"}
+</button>
         </div>
 
         <div id="bulletinPrintable">
@@ -3347,7 +3386,34 @@ async function renderBulletin(){
       </div>
     `;
 
-    $("printStudentBulletinBtn").onclick = () => window.print();
+    $("printStudentBulletinBtn").onclick = async () => {
+  if(!latestBulletin){
+    toast("Aucun bulletin publié à télécharger.", true);
+    return;
+  }
+
+  if(latestBulletin.telechargePar === currentUser.uid){
+    toast("Vous avez déjà téléchargé ce bulletin.", true);
+    return;
+  }
+
+  if(!confirm("Vous ne pourrez télécharger ce bulletin qu'une seule fois. Continuer ?")) return;
+
+  try{
+    await updateDoc(doc(db, "bulletins", latestBulletin.id), {
+      telechargePar: currentUser.uid,
+      telechargeLe: serverTimestamp()
+    });
+
+    latestBulletin.telechargePar = currentUser.uid;
+    $("printStudentBulletinBtn").disabled = true;
+    $("printStudentBulletinBtn").textContent = "Bulletin déjà téléchargé";
+    window.print();
+
+  }catch(e){
+    toast(friendly(e), true);
+  }
+};
   }catch(e){
     $("pageContent").innerHTML = `<div class="card"><div class="message error">${esc(friendly(e))}</div></div>`;
   }
@@ -3403,7 +3469,7 @@ async function loadTeacherAdminBulletins(schoolInfo){
                   <div class="actions">
                     <button class="btn secondary" type="button" data-edit-bulletin="${esc(b.id)}">Modifier</button>
                     ${isAdmin() ? `<button class="btn ${b.publie ? "danger" : "success"}" type="button" data-toggle-pub="${esc(b.id)}" data-current-pub="${!!b.publie}">${b.publie ? "Retirer" : "Publier"}</button>` : ""}
-                    ${isAdmin() ? `<button class="btn danger" type="button" data-del-bulletin="${esc(b.id)}">Supprimer</button>` : ""}
+                    ${isAdmin() || isProfessor() ? `<button class="btn danger" type="button" data-del-bulletin="${esc(b.id)}">Supprimer</button>` : ""}
                   </div>
                 </td>
               </tr>
