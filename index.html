@@ -293,12 +293,7 @@ footer{text-align:center;padding:18px;color:var(--mut);font-size:12px;border-top
           <a href="mailto:getrojoseph663@gmail.com" style="color:var(--b);text-decoration:underline;">getrojoseph663@gmail.com</a>
         </div>
         <div style="margin-top:6px;">
-          <a href="https://wa.me/50937749526?text=Bonjour%2C%20je%20vous%20contacte%20depuis%20l%E2%80%99application%20INLV."
-             target="_blank"
-             rel="noopener noreferrer"
-             style="display:inline-block;margin-top:4px;padding:8px 14px;background:#25D366;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;">
-            💬 Contacter l’administration sur WhatsApp
-          </a>
+          
         </div>
         <div style="margin-top:10px;">Institution Nouvelle Léonard de Vinci · Espace académique</div>
       </footer>
@@ -1127,38 +1122,47 @@ function normalizeAnnonceCategory(annonce){
 function canViewAnnonce(annonce){
   if(!annonce) return false;
   if(isAdmin()) return true;
+
   const cat = normalizeAnnonceCategory(annonce);
-  if(isStudent()) return cat === "etudiants" || cat === "tous";
-  if(isProfessor()) return cat === "professeurs" || cat === "tous";
+
+  if(isStudent()) return cat === "etudiants";
+  if(isProfessor()) return cat === "professeurs";
+
   return false;
 }
 
 async function getAnnoncesAutorisees(){
   const ref = collection(db, "annonces");
+
   if(isAdmin()){
-    return (await getDocs(ref)).docs.map(d => ({ id: d.id, ...d.data() }));
+    return (await getDocs(ref)).docs.map(d => ({
+      id: d.id,
+      ...d.data()
+    }));
   }
+
   if(isStudent()){
-    const [s1, s2] = await Promise.all([
-      getDocs(query(ref, where("categorie", "==", "etudiants"))),
-      getDocs(query(ref, where("categorie", "==", "tous")))
-    ]);
-    const map = new Map();
-    [...s1.docs, ...s2.docs].forEach(d => map.set(d.id, { id: d.id, ...d.data() }));
-    return Array.from(map.values()).filter(canViewAnnonce);
+    const snap = await getDocs(
+      query(ref, where("categorie", "==", "etudiants"))
+    );
+    return snap.docs.map(d => ({
+      id: d.id,
+      ...d.data()
+    }));
   }
+
   if(isProfessor()){
-    const [p1, p2] = await Promise.all([
-      getDocs(query(ref, where("categorie", "==", "professeurs"))),
-      getDocs(query(ref, where("categorie", "==", "tous")))
-    ]);
-    const map = new Map();
-    [...p1.docs, ...p2.docs].forEach(d => map.set(d.id, { id: d.id, ...d.data() }));
-    return Array.from(map.values()).filter(canViewAnnonce);
+    const snap = await getDocs(
+      query(ref, where("categorie", "==", "professeurs"))
+    );
+    return snap.docs.map(d => ({
+      id: d.id,
+      ...d.data()
+    }));
   }
+
   return [];
 }
-
 function getSeenMapKey(uid){
   return "inlv_seen_v2_" + uid;
 }
@@ -1746,6 +1750,16 @@ async function renderMessages(){
               ${isUnread ? ' · <span class="badge wait">Non lu</span>' : ' · <span class="badge">Lu</span>'}
             </div>
             <p style="margin:8px 0 0;white-space:pre-wrap;">${esc(m.texte || "")}</p>
+
+${(isAdmin() || isProfessor()) ? `
+  <div style="display:flex;gap:8px;margin-top:10px;">
+    <button class="btn small" type="button"
+      data-edit-message="${esc(m.id)}">Modifier</button>
+
+    <button class="btn small danger" type="button"
+      data-delete-message="${esc(m.id)}">Supprimer</button>
+  </div>
+` : ""}
 ${m.senderUid === uid ? `
   <button class="btn danger" type="button"
     data-delete-message="${esc(m.id)}">
@@ -1770,6 +1784,46 @@ $("pageContent").querySelectorAll("[data-delete-message]").forEach(b => {
     }
   };
 });
+    // Modifier un message : administrateur et professeur uniquement
+  $("pageContent").querySelectorAll("[data-edit-message]").forEach(b => {
+    b.onclick = async () => {
+      const message = msgs.find(m => m.id === b.dataset.editMessage);
+      if(!message) return;
+
+      const nouveauTexte = prompt("Modifier le message :", message.texte || "");
+      if(nouveauTexte === null) return;
+
+      const texte = nouveauTexte.trim();
+      if(!texte) return toast("Le message ne peut pas être vide.", true);
+      if(texte.length > 2000) return toast("Maximum 2000 caractères.", true);
+
+      try{
+        await updateDoc(doc(db, "messages", message.id), {
+          texte,
+          updatedAt: serverTimestamp()
+        });
+        toast("Message modifié.");
+        await renderMessages();
+      }catch(e){
+        toast(friendly(e), true);
+      }
+    };
+  });
+
+  // Supprimer un message : administrateur et professeur uniquement
+  $("pageContent").querySelectorAll("[data-delete-message]").forEach(b => {
+    b.onclick = async () => {
+      if(!confirm("Voulez-vous supprimer ce message ?")) return;
+
+      try{
+        await deleteDoc(doc(db, "messages", b.dataset.deleteMessage));
+        toast("Message supprimé.");
+        await renderMessages();
+      }catch(e){
+        toast(friendly(e), true);
+      }
+    };
+  });
   $("sendMessageForm").onsubmit = async e => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
