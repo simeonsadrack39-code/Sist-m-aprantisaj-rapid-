@@ -592,13 +592,15 @@ function renderExamDetailedCards(exam, includeCorrectAnswer = false){
       const qNum = idx + 1;
       const pts = Number(q.points) || 1;
       let choicesHtml = "";
-      if(q.type === "qcm" && Array.isArray(q.options)){
-        choicesHtml = `<div style="margin-top:6px;"><strong style="font-size:12px;">Réponses proposées :</strong>` +
-          q.options.map((opt, oIdx) => {
-            const label = typeof opt === "object" ? (opt.label ?? opt.text ?? opt.value ?? "") : String(opt);
-            const isCorrect = includeCorrectAnswer && String(label).trim() === String(q.correctAnswer || "").trim();
-            return `<div class="exam-choice-item ${isCorrect ? "correct" : ""}">${String.fromCharCode(65 + oIdx)}. ${esc(label)}${isCorrect ? " ✓ (Bonne réponse)" : ""}</div>`;
-          }).join("") + `</div>`;
+      
+if((q.type === "qcm" || q.type === "vrai_faux") && Array.isArray(q.options)){
+  choicesHtml = `<div style="margin-top:6px;"><strong style="font-size:12px;">${q.type === "vrai_faux" ? "Choix :" : "Réponses proposées :"}</strong>` +
+    q.options.map((opt, oIdx) => {
+      const label = typeof opt === "object" ? (opt.label ?? opt.text ?? opt.value ?? "") : String(opt);
+      const isCorrect = includeCorrectAnswer && answersMatch(label, q.correctAnswer);
+      return `<div class="exam-choice-item ${isCorrect ? "correct" : ""}">${String.fromCharCode(65 + oIdx)}. ${esc(label)}${isCorrect ? " ✓ (Bonne réponse)" : ""}</div>`;
+    }).join("") + `</div>`;
+
       }else{
         choicesHtml = `<div class="muted" style="font-size:12px;margin-top:4px;">Type : Question ouverte (réponse rédigée par l'élève)</div>`;
       }
@@ -2487,17 +2489,59 @@ function examBuilder(){
 }
 
 let builderQuestions = [];
+
 function setupQuestionBuilder(qs){
   builderQuestions = (qs || []).map(q => ({
     ...q,
-    options: Array.isArray(q.options) ? [...q.options] : ["Option A", "Option B", "Option C"]
+    options: Array.isArray(q.options)
+      ? [...q.options]
+      : (q.type === "vrai_faux" ? ["Vrai", "Faux"] : ["Option A", "Option B", "Option C"])
   }));
+
   drawQuestionBuilder();
-  $("addQuestion").onclick = () => {
-    builderQuestions.push({ type: $("newQuestionType").value, question: "", points: 1, options: ["Option A", "Option B", "Option C"], correctAnswer: "Option A" });
+
+  const addBtn = $("addQuestion");
+  const importBtn = $("importBulkQuestions");
+
+  if(addBtn) addBtn.onclick = () => {
+    const type = $("newQuestionType").value;
+
+    builderQuestions.push({
+      type,
+      question: "",
+      points: 1,
+      options: type === "qcm"
+        ? ["Option A", "Option B", "Option C"]
+        : (type === "vrai_faux" ? ["Vrai", "Faux"] : undefined),
+      correctAnswer: type === "vrai_faux"
+        ? "Vrai"
+        : (type === "qcm" ? "Option A" : "")
+    });
+
     drawQuestionBuilder();
   };
+
+  if(importBtn) importBtn.onclick = () => {
+    try{
+      const raw = $("bulkQuestions").value;
+      const type = $("bulkQuestionType").value;
+      const imported = parseBulkQuestions(raw, type);
+
+      if(!imported.length){
+        throw new Error("Aucune question détectée. Séparez les questions par une ligne vide.");
+      }
+
+      builderQuestions.push(...imported);
+      $("bulkQuestions").value = "";
+      drawQuestionBuilder();
+
+      toast(imported.length + " question(s) importée(s). Vérifiez-les avant d'enregistrer.");
+    }catch(err){
+      toast(err.message || "Impossible d'importer les questions.", true);
+    }
+  };
 }
+
 
 function drawQuestionBuilder(){
   const area = $("questionBuilder");
