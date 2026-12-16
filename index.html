@@ -2569,21 +2569,42 @@ function setupQuestionBuilder(qs){
   };
 }
 
+
 function parseBulkQuestions(raw){
-  const blocks = String(raw || "")
-    .trim()
-    .split(/\n\s*\n/)
-    .filter(Boolean);
+  const lines = String(raw || "")
+    .replace(/\r/g, "")
+    .split("\n");
 
-  return blocks.map(block => {
-    const lines = block.split("\n").map(x => x.trim()).filter(Boolean);
+  const blocks = [];
+  let current = [];
+
+  for(const line of lines){
+    const trimmed = line.trim();
+
+    if(/^\[(QCM|VF|VRAI-FAUX|TROU|VIDE|OUVERTE)\]/i.test(trimmed)){
+      if(current.length) blocks.push(current);
+      current = [trimmed];
+    } else if(trimmed === ""){
+      if(current.length){
+        blocks.push(current);
+        current = [];
+      }
+    } else {
+      current.push(trimmed);
+    }
+  }
+
+  if(current.length) blocks.push(current);
+
+  return blocks.map(lines => {
     let first = lines.shift() || "";
-
     let type = "ecrit";
 
-    if(/^\[(QCM|VF|VRAI-FAUX|TROU|VIDE|OUVERTE)\]/i.test(first)){
-      const tag = first.match(/^\[(.*?)\]/)[1].toUpperCase();
-      first = first.replace(/^\[.*?\]\s*/, "");
+    const match = first.match(/^\[(QCM|VF|VRAI-FAUX|TROU|VIDE|OUVERTE)\]\s*/i);
+
+    if(match){
+      const tag = match[1].toUpperCase();
+      first = first.replace(match[0], "");
 
       if(tag === "QCM") type = "qcm";
       if(tag === "VF" || tag === "VRAI-FAUX") type = "vrai_faux";
@@ -2595,33 +2616,29 @@ function parseBulkQuestions(raw){
       .filter(x => /^[A-D][).:-]\s*/i.test(x))
       .map(x => x.replace(/^[A-D][).:-]\s*/i, "").trim());
 
-    const answerLine = lines.find(x => /^(réponse|reponse|bonne réponse|bonne reponse)\s*:/i.test(x));
+    const answerLine = lines.find(x =>
+      /^(réponse|reponse|bonne réponse|bonne reponse)\s*:/i.test(x)
+    );
+
     const correctAnswer = answerLine
       ? answerLine.replace(/^[^:]+:\s*/i, "").trim()
       : "";
 
     if(options.length >= 2 && type === "ecrit") type = "qcm";
-    if(type === "vrai_faux" && !correctAnswer) {
-      return {
-        type,
-        question: first,
-        points: 1,
-        options: ["Vrai", "Faux"],
-        correctAnswer: "Vrai"
-      };
-    }
 
     return {
       type,
       question: first,
       points: 1,
-      options: type === "qcm" ? options : [],
-      correctAnswer
+      options: type === "vrai_faux"
+        ? ["Vrai", "Faux"]
+        : (type === "qcm" ? options : []),
+      correctAnswer: type === "vrai_faux" && !correctAnswer
+        ? "Vrai"
+        : correctAnswer
     };
   }).filter(q => q.question);
 }
-
-
 
 function drawQuestionBuilder(){
   const area = $("questionBuilder");
