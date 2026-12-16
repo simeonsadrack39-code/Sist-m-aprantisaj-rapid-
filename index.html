@@ -580,7 +580,10 @@ function renderQuestionAnswerPairs(questionsList, answersValue, attachmentsList 
   }
   return html;
 }
-
+function answersMatch(answer, expected){
+  return String(answer || "").trim().toLocaleLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") ===
+         String(expected || "").trim().toLocaleLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
 function renderExamDetailedCards(exam, includeCorrectAnswer = false){
   const qs = parseQuestions(exam);
   const pubBadge = exam.statut === "brouillon"
