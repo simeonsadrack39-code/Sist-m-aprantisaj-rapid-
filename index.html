@@ -2208,9 +2208,11 @@ async function ouvrirSoumissionDevoir(devoir){
           <div class="exam-question">
             <h4>Question ${i + 1} — ${Number(q.points) || 1} point(s)</h4>
             <p>${esc(q.question)}</p>
-            ${q.type === "qcm"
-              ? (q.options || []).map(o => `<label class="exam-option"><input type="radio" name="q${i}" value="${esc(o)}" required><span>${esc(o)}</span></label>`).join("")
-              : `<textarea name="q${i}" placeholder="Votre réponse..." required></textarea>`}
+            ${q.type === "qcm" || q.type === "vrai_faux"
+  ? (q.options || []).map(o => `<label class="exam-option"><input type="radio" name="q${i}" value="${esc(o)}" required><span>${esc(o)}</span></label>`).join("")
+  : q.type === "trou"
+    ? `<input type="text" name="q${i}" placeholder="Complétez la réponse..." required>`
+    : `<textarea name="q${i}" placeholder="Votre réponse..." required></textarea>`}
           </div>
         `).join("") : `
           <div class="field">
@@ -2266,12 +2268,14 @@ async function ouvrirSoumissionDevoir(devoir){
       qs.forEach((q, i) => {
         const v = String(fd.get("q" + i) || "").trim();
         reponsesObj[i] = v;
-        if(q.type === "qcm"){
-          const pts = Number(q.points) || 1;
-          if(v.toLowerCase() === String(q.correctAnswer || "").trim().toLowerCase()){
-            scoreQCM += pts;
-          }
-        }
+        if(["qcm", "vrai_faux", "trou"].includes(q.type)){
+  const pts = Number(q.points) || 1;
+  const reponse = String(q.correctAnswer || "").trim().toLowerCase();
+
+  if(v.trim().toLowerCase() === reponse){
+    scoreQCM += pts;
+  }
+}
       });
       contenu = JSON.stringify(reponsesObj);
     }else{
@@ -2474,15 +2478,40 @@ async function recordForm(m, r){
 function examBuilder(){
   return `
     <div class="full">
-      <div class="notice">Ajouter des questions (QCM ou questions ouvertes) pour cet examen ou devoir.</div>
+      <div class="notice">
+        Ajoute kesyon youn pa youn oswa kole plizyè kesyon an menm tan.
+      </div>
+
       <div class="field">
-        <label>Type de la prochaine question</label>
+        <label>Kalite pwochen kesyon an</label>
         <select id="newQuestionType">
-          <option value="qcm">QCM — une seule bonne réponse</option>
-          <option value="ecrit">Question ouverte — réponse écrite</option>
+          <option value="qcm">QCM</option>
+          <option value="ecrit">Kesyon ouvè</option>
+          <option value="vrai_faux">Vre oswa Fo</option>
+          <option value="trou">Ranpli espas vid</option>
         </select>
       </div>
-      <button class="btn secondary" id="addQuestion" type="button">＋ Ajouter une question</button>
+
+      <button class="btn secondary" id="addQuestion" type="button">
+        ＋ Ajoute yon kesyon
+      </button>
+
+      <hr>
+
+      <div class="field">
+        <label>Kole plizyè kesyon isit la</label>
+        <textarea id="bulkQuestions" rows="8"
+          placeholder="1. Ki kapital Ayiti ?
+
+2. Ki planèt ki pi pre Solèy la ?
+
+3. Ki sa fizik ye ?"></textarea>
+      </div>
+
+      <button class="btn primary" id="importBulkQuestions" type="button">
+        Enpòte tout kesyon yo
+      </button>
+
       <div id="questionBuilder"></div>
     </div>
   `;
@@ -2490,12 +2519,13 @@ function examBuilder(){
 
 let builderQuestions = [];
 
+
 function setupQuestionBuilder(qs){
   builderQuestions = (qs || []).map(q => ({
     ...q,
     options: Array.isArray(q.options)
       ? [...q.options]
-      : (q.type === "vrai_faux" ? ["Vrai", "Faux"] : ["Option A", "Option B", "Option C"])
+      : (q.type === "vrai_faux" ? ["Vrai", "Faux"] : [])
   }));
 
   drawQuestionBuilder();
@@ -2510,12 +2540,10 @@ function setupQuestionBuilder(qs){
       type,
       question: "",
       points: 1,
-      options: type === "qcm"
-        ? ["Option A", "Option B", "Option C"]
-        : (type === "vrai_faux" ? ["Vrai", "Faux"] : undefined),
-      correctAnswer: type === "vrai_faux"
-        ? "Vrai"
-        : (type === "qcm" ? "Option A" : "")
+      options: type === "qcm" || type === "vrai_faux"
+        ? (type === "vrai_faux" ? ["Vrai", "Faux"] : ["Option A", "Option B", "Option C"])
+        : [],
+      correctAnswer: type === "vrai_faux" ? "Vrai" : ""
     });
 
     drawQuestionBuilder();
@@ -2524,11 +2552,10 @@ function setupQuestionBuilder(qs){
   if(importBtn) importBtn.onclick = () => {
     try{
       const raw = $("bulkQuestions").value;
-      const type = $("bulkQuestionType").value;
-      const imported = parseBulkQuestions(raw, type);
+      const imported = parseBulkQuestions(raw);
 
       if(!imported.length){
-        throw new Error("Aucune question détectée. Séparez les questions par une ligne vide.");
+        throw new Error("Aucune question détectée.");
       }
 
       builderQuestions.push(...imported);
@@ -2537,58 +2564,254 @@ function setupQuestionBuilder(qs){
 
       toast(imported.length + " question(s) importée(s). Vérifiez-les avant d'enregistrer.");
     }catch(err){
-      toast(err.message || "Impossible d'importer les questions.", true);
+      toast(err.message || "Erreur d'importation.", true);
     }
   };
 }
+
+function parseBulkQuestions(raw){
+  const blocks = String(raw || "")
+    .trim()
+    .split(/\n\s*\n/)
+    .filter(Boolean);
+
+  return blocks.map(block => {
+    const lines = block.split("\n").map(x => x.trim()).filter(Boolean);
+    let first = lines.shift() || "";
+
+    let type = "ecrit";
+
+    if(/^\[(QCM|VF|VRAI-FAUX|TROU|VIDE|OUVERTE)\]/i.test(first)){
+      const tag = first.match(/^\[(.*?)\]/)[1].toUpperCase();
+      first = first.replace(/^\[.*?\]\s*/, "");
+
+      if(tag === "QCM") type = "qcm";
+      if(tag === "VF" || tag === "VRAI-FAUX") type = "vrai_faux";
+      if(tag === "TROU" || tag === "VIDE") type = "trou";
+      if(tag === "OUVERTE") type = "ecrit";
+    }
+
+    const options = lines
+      .filter(x => /^[A-D][).:-]\s*/i.test(x))
+      .map(x => x.replace(/^[A-D][).:-]\s*/i, "").trim());
+
+    const answerLine = lines.find(x => /^(réponse|reponse|bonne réponse|bonne reponse)\s*:/i.test(x));
+    const correctAnswer = answerLine
+      ? answerLine.replace(/^[^:]+:\s*/i, "").trim()
+      : "";
+
+    if(options.length >= 2 && type === "ecrit") type = "qcm";
+    if(type === "vrai_faux" && !correctAnswer) {
+      return {
+        type,
+        question: first,
+        points: 1,
+        options: ["Vrai", "Faux"],
+        correctAnswer: "Vrai"
+      };
+    }
+
+    return {
+      type,
+      question: first,
+      points: 1,
+      options: type === "qcm" ? options : [],
+      correctAnswer
+    };
+  }).filter(q => q.question);
+}
+
 
 
 function drawQuestionBuilder(){
   const area = $("questionBuilder");
   if(!area) return;
+
+  builderQuestions.forEach(q => {
+    if(q.type === "vrai_faux"){
+      q.options = ["Vrai", "Faux"];
+      if(!["Vrai", "Faux"].includes(q.correctAnswer)){
+        q.correctAnswer = "Vrai";
+      }
+    }
+    if(q.type === "qcm" && !Array.isArray(q.options)){
+      q.options = ["Option A", "Option B", "Option C"];
+    }
+  });
+
   area.innerHTML = builderQuestions.map((q, i) => `
     <div class="exam-question">
-      <div class="page-head"><h4>Question ${i + 1}</h4><button type="button" class="btn danger" data-remove-q="${i}">Supprimer</button></div>
-      <div class="field"><label>Type de question</label><select data-qtype="${i}"><option value="qcm" ${q.type === "qcm" ? "selected" : ""}>QCM</option><option value="ecrit" ${q.type === "ecrit" ? "selected" : ""}>Question ouverte</option></select></div>
-      <div class="field"><label>Texte de la question</label><textarea data-qtext="${i}" required>${esc(q.question || "")}</textarea></div>
-      <div class="field"><label>Points</label><input data-qpoints="${i}" type="number" min="0.5" step="0.5" value="${Number(q.points) || 1}"></div>
+      <div class="page-head">
+        <h4>Question ${i + 1}</h4>
+        <button type="button" class="btn danger" data-remove-q="${i}">Supprimer</button>
+      </div>
+
+      <div class="field">
+        <label>Type de question</label>
+        <select data-qtype="${i}">
+          <option value="qcm" ${q.type === "qcm" ? "selected" : ""}>QCM</option>
+          <option value="ecrit" ${q.type === "ecrit" ? "selected" : ""}>Question ouverte</option>
+          <option value="vrai_faux" ${q.type === "vrai_faux" ? "selected" : ""}>Vrai ou Faux</option>
+          <option value="trou" ${q.type === "trou" ? "selected" : ""}>Texte à compléter</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Texte de la question</label>
+        <textarea data-qtext="${i}" required>${esc(q.question || "")}</textarea>
+      </div>
+
+      <div class="field">
+        <label>Points</label>
+        <input data-qpoints="${i}" type="number" min="0.5" step="0.5" value="${Number(q.points) || 1}">
+      </div>
+
       ${q.type === "qcm" ? `
         <div class="field">
           <label>Propositions (une par ligne)</label>
           <textarea data-qopts="${i}">${esc((q.options || []).join("\n"))}</textarea>
-          <label style="margin-top:8px;">Bonne réponse</label>
-          <select data-qcorrect="${i}">${(q.options || []).map(o => `<option value="${esc(o)}" ${String(o) === String(q.correctAnswer) ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>
+          <label>Bonne réponse</label>
+          <select data-qcorrect="${i}">
+            ${(q.options || []).map(o => `
+              <option value="${esc(o)}" ${String(o) === String(q.correctAnswer) ? "selected" : ""}>${esc(o)}</option>
+            `).join("")}
+          </select>
         </div>
-      ` : '<p class="muted">L\'élève rédigera sa réponse.</p>'}
+      ` : ""}
+
+      ${q.type === "vrai_faux" ? `
+        <div class="field">
+          <label>Bonne réponse</label>
+          <select data-qcorrect="${i}">
+            <option value="Vrai" ${q.correctAnswer === "Vrai" ? "selected" : ""}>Vrai</option>
+            <option value="Faux" ${q.correctAnswer === "Faux" ? "selected" : ""}>Faux</option>
+          </select>
+        </div>
+      ` : ""}
+
+      ${q.type === "trou" ? `
+        <div class="field">
+          <label>Réponse attendue</label>
+          <input type="text" data-qcorrect="${i}" value="${esc(q.correctAnswer || "")}" placeholder="Saisir la bonne réponse">
+        </div>
+      ` : ""}
+
+      ${q.type === "ecrit" ? `
+        <p class="muted">L'élève rédigera sa réponse.</p>
+      ` : ""}
     </div>
   `).join("");
 
-  area.querySelectorAll("[data-qtype]").forEach(el => el.onchange = () => { builderQuestions[Number(el.dataset.qtype)].type = el.value; drawQuestionBuilder(); });
-  area.querySelectorAll("[data-qtext]").forEach(el => el.oninput = () => { builderQuestions[Number(el.dataset.qtext)].question = el.value; });
-  area.querySelectorAll("[data-qpoints]").forEach(el => el.oninput = () => { builderQuestions[Number(el.dataset.qpoints)].points = Number(el.value); });
-  area.querySelectorAll("[data-qopts]").forEach(el => el.onchange = () => {
-    const i = Number(el.dataset.qopts), old = builderQuestions[i].correctAnswer;
-    builderQuestions[i].options = el.value.split("\n").map(x => x.trim()).filter(Boolean);
-    builderQuestions[i].correctAnswer = builderQuestions[i].options.includes(old) ? old : (builderQuestions[i].options[0] || "");
-    drawQuestionBuilder();
+  area.querySelectorAll("[data-qtype]").forEach(el => {
+    el.onchange = () => {
+      const q = builderQuestions[Number(el.dataset.qtype)];
+      q.type = el.value;
+
+      if(q.type === "qcm"){
+        q.options = q.options?.length ? q.options : ["Option A", "Option B", "Option C"];
+        q.correctAnswer = q.options[0];
+      }else if(q.type === "vrai_faux"){
+        q.options = ["Vrai", "Faux"];
+        q.correctAnswer = "Vrai";
+      }else if(q.type === "trou"){
+        q.options = [];
+        q.correctAnswer = "";
+      }else{
+        q.options = [];
+        q.correctAnswer = "";
+      }
+
+      drawQuestionBuilder();
+    };
   });
-  area.querySelectorAll("[data-qcorrect]").forEach(el => el.onchange = () => { builderQuestions[Number(el.dataset.qcorrect)].correctAnswer = el.value; });
-  area.querySelectorAll("[data-remove-q]").forEach(el => el.onclick = () => { builderQuestions.splice(Number(el.dataset.removeQ), 1); drawQuestionBuilder(); });
+
+  area.querySelectorAll("[data-qtext]").forEach(el => {
+    el.oninput = () => {
+      builderQuestions[Number(el.dataset.qtext)].question = el.value;
+    };
+  });
+
+  area.querySelectorAll("[data-qpoints]").forEach(el => {
+    el.oninput = () => {
+      builderQuestions[Number(el.dataset.qpoints)].points = Number(el.value);
+    };
+  });
+
+  area.querySelectorAll("[data-qopts]").forEach(el => {
+    el.onchange = () => {
+      const i = Number(el.dataset.qopts);
+      const q = builderQuestions[i];
+      const old = q.correctAnswer;
+
+      q.options = el.value.split("\n").map(x => x.trim()).filter(Boolean);
+      q.correctAnswer = q.options.includes(old) ? old : (q.options[0] || "");
+
+      drawQuestionBuilder();
+    };
+  });
+
+  area.querySelectorAll("[data-qcorrect]").forEach(el => {
+    const update = () => {
+      builderQuestions[Number(el.dataset.qcorrect)].correctAnswer = el.value;
+    };
+    el.onchange = update;
+    el.oninput = update;
+  });
+
+  area.querySelectorAll("[data-remove-q]").forEach(el => {
+    el.onclick = () => {
+      builderQuestions.splice(Number(el.dataset.removeQ), 1);
+      drawQuestionBuilder();
+    };
+  });
 }
 
 function readBuilderQuestions(){
-  const result = builderQuestions.map(q => ({ ...q, question: String(q.question || "").trim(), points: Number(q.points) }));
+  const result = builderQuestions.map(q => ({
+    ...q,
+    question: String(q.question || "").trim(),
+    points: Number(q.points)
+  }));
+
   for(const q of result){
-    if(!q.question || !Number.isFinite(q.points) || q.points <= 0) throw new Error("Chaque question doit avoir un texte et des points positifs.");
+    if(!q.question || !Number.isFinite(q.points) || q.points <= 0){
+      throw new Error("Chaque question doit avoir un texte et des points positifs.");
+    }
+
     if(q.type === "qcm"){
       q.options = (q.options || []).map(x => String(x).trim()).filter(Boolean);
-      if(q.options.length < 2) throw new Error("Chaque QCM doit comporter au moins 2 options.");
-      if(!q.options.includes(String(q.correctAnswer || ""))) throw new Error("Veuillez choisir la bonne réponse dans la liste.");
+
+      if(q.options.length < 2){
+        throw new Error("Chaque QCM doit comporter au moins 2 options.");
+      }
+
+      if(!q.options.includes(String(q.correctAnswer || ""))){
+        throw new Error("Veuillez choisir la bonne réponse du QCM.");
+      }
+
+    }else if(q.type === "vrai_faux"){
+      q.options = ["Vrai", "Faux"];
+
+      if(!["Vrai", "Faux"].includes(q.correctAnswer)){
+        throw new Error("Choisissez Vrai ou Faux comme bonne réponse.");
+      }
+
+    }else if(q.type === "trou"){
+      q.options = [];
+
+      if(!String(q.correctAnswer || "").trim()){
+        throw new Error("Saisissez la réponse attendue pour chaque texte à compléter.");
+      }
+
     }else if(q.type === "ecrit"){
       delete q.options;
       delete q.correctAnswer;
+
+    }else{
+      throw new Error("Type de question non reconnu.");
     }
   }
+
   return result;
 }
 
@@ -2596,7 +2819,14 @@ function parseQuestions(exam){
   try{
     const value = exam?.questionsJSON;
     const q = Array.isArray(value) ? value : JSON.parse(value || "[]");
-    return Array.isArray(q) ? q.filter(x => x && typeof x.question === "string" && ["qcm", "ecrit"].includes(x.type)) : [];
+
+    return Array.isArray(q)
+      ? q.filter(x =>
+          x &&
+          typeof x.question === "string" &&
+          ["qcm", "ecrit", "vrai_faux", "trou"].includes(x.type)
+        )
+      : [];
   }catch(e){
     return [];
   }
@@ -2896,9 +3126,11 @@ function renderExamAttempt(){
           <div class="exam-question">
             <h4>Question ${i + 1} — ${Number(q.points) || 1} point(s)</h4>
             <p>${esc(q.question)}</p>
-            ${q.type === "qcm"
-              ? (q.options || []).map(o => `<label class="exam-option"><input type="radio" name="q${i}" value="${esc(o)}" ${String(answerCache[i] ?? "") === String(o) ? "checked" : ""}><span>${esc(o)}</span></label>`).join("")
-              : `<textarea name="q${i}">${esc(answerCache[i] || "")}</textarea>`}
+            ${q.type === "qcm" || q.type === "vrai_faux"
+  ? (q.options || (q.type === "vrai_faux" ? ["Vrai", "Faux"] : [])).map(o => `<label class="exam-option"><input type="radio" name="q${i}" value="${esc(o)}" ${String(answerCache[i] ?? "") === String(o) ? "checked" : ""}><span>${esc(o)}</span></label>`).join("")
+  : q.type === "trou"
+    ? `<input type="text" name="q${i}" value="${esc(answerCache[i] || "")}" placeholder="Complétez...">`
+    : `<textarea name="q${i}">${esc(answerCache[i] || "")}</textarea>`}
           </div>
         `).join("")}
         <button id="submitExam" class="btn primary block" type="submit">Soumettre l'examen</button>
