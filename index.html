@@ -2573,6 +2573,7 @@ function setupQuestionBuilder(qs){
 }
 
 
+
 function parseBulkQuestions(raw){
   const lines = String(raw || "")
     .replace(/\r/g, "")
@@ -2583,27 +2584,38 @@ function parseBulkQuestions(raw){
 
   for(const line of lines){
     const trimmed = line.trim();
-
-    if(/^\[(QCM|VF|VRAI-FAUX|TROU|VIDE|OUVERTE)\]/i.test(trimmed)){
-      if(current.length) blocks.push(current);
-      current = [trimmed];
-    } else if(trimmed === ""){
+    if(!trimmed) {
       if(current.length){
         blocks.push(current);
         current = [];
       }
-    } else {
-      current.push(trimmed);
+      continue;
     }
+
+    const isNewQuestion =
+      /^(?:QUESTION\s*)?\d+\s*[.)\-:]\s*/i.test(trimmed);
+
+    const hasTag =
+      /^\[(QCM|VF|VRAI-FAUX|TROU|VIDE|OUVERTE)\]/i.test(trimmed);
+
+    if((isNewQuestion || hasTag) && current.length){
+      blocks.push(current);
+      current = [];
+    }
+
+    current.push(trimmed);
   }
 
   if(current.length) blocks.push(current);
 
-  return blocks.map(lines => {
+  return blocks.map(block => {
+    let lines = [...block];
     let first = lines.shift() || "";
     let type = "ecrit";
 
-    const match = first.match(/^\[(QCM|VF|VRAI-FAUX|TROU|VIDE|OUVERTE)\]\s*/i);
+    const match = first.match(
+      /^\[(QCM|VF|VRAI-FAUX|TROU|VIDE|OUVERTE)\]\s*/i
+    );
 
     if(match){
       const tag = match[1].toUpperCase();
@@ -2614,6 +2626,11 @@ function parseBulkQuestions(raw){
       if(tag === "TROU" || tag === "VIDE") type = "trou";
       if(tag === "OUVERTE") type = "ecrit";
     }
+
+    first = first.replace(
+      /^(?:QUESTION\s*)?\d+\s*[.)\-:]\s*/i,
+      ""
+    ).trim();
 
     const options = lines
       .filter(x => /^[A-D][).:-]\s*/i.test(x))
@@ -2627,7 +2644,9 @@ function parseBulkQuestions(raw){
       ? answerLine.replace(/^[^:]+:\s*/i, "").trim()
       : "";
 
-    if(options.length >= 2 && type === "ecrit") type = "qcm";
+    if(options.length >= 2 && type === "ecrit"){
+      type = "qcm";
+    }
 
     return {
       type,
@@ -2642,6 +2661,7 @@ function parseBulkQuestions(raw){
     };
   }).filter(q => q.question);
 }
+
 
 function drawQuestionBuilder(){
   const area = $("questionBuilder");
