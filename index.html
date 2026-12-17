@@ -2057,7 +2057,15 @@ async function renderModule(m){
 
       const toutesLesTentatives = attemptSnap.docs
   .map(d => ({ id: d.id, ...d.data() }))
-  .filter(a => a.statut === "termine");
+  .filter(a =>
+    (a.examenId || a.examId) &&
+    a.etudiantId &&
+    (
+      a.statut === "termine" ||
+      a.dateRemise ||
+      a.remisAutomatiquement === true
+    )
+  );
 
 const tentativesUniques = new Map();
 
