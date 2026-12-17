@@ -2016,8 +2016,7 @@ async function renderModule(m){
   const snap = await getDocs(query(
     collection(db, m.collection),
     where("classeId", "==", cl),
-    where("publie", "==", true),
-    where("statut", "in", ["publie", "published"])
+    where("publie", "==", true)
   ));
   records = snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }else{
@@ -3088,8 +3087,7 @@ async function renderExams(){
     const snap = await getDocs(query(
   collection(db, "examens"),
   where("classeId", "==", cl),
-  where("publie", "==", true),
-  where("statut", "in", ["publie", "published"])
+  where("publie", "==", true)
 ));
     const now = Date.now();
     const exams = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(e => {
