@@ -1958,7 +1958,20 @@ async function renderModule(m){
       if(isStudent()){
         const cl = currentProfile?.classeId;
         if(cl){
-          records = (await getDocs(query(collection(db, m.collection), where("classeId", "==", cl)))).docs.map(d => ({ id: d.id, ...d.data() }));
+          if(["devoirs", "examens"].includes(m.id)){
+  const snap = await getDocs(query(
+    collection(db, m.collection),
+    where("classeId", "==", cl),
+    where("publie", "==", true),
+    where("statut", "in", ["publie", "published"])
+  ));
+  records = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}else{
+  records = (await getDocs(query(
+    collection(db, m.collection),
+    where("classeId", "==", cl)
+  ))).docs.map(d => ({ id: d.id, ...d.data() }));
+}
         }
         if(["devoirs", "examens", "videos", "documents", "notes_cours"].includes(m.id)){
           records = records.filter(item => isWithinDateWindow(item));
@@ -2982,7 +2995,12 @@ async function renderExams(){
   }
 
   try{
-    const snap = await getDocs(query(collection(db, "examens"), where("classeId", "==", cl)));
+    const snap = await getDocs(query(
+  collection(db, "examens"),
+  where("classeId", "==", cl),
+  where("publie", "==", true),
+  where("statut", "in", ["publie", "published"])
+));
     const now = Date.now();
     const exams = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(e => {
       const fin = e.dateLimite ? parseDateMs(e.dateLimite, Infinity) : Infinity;
@@ -3038,11 +3056,29 @@ async function renderExams(){
 }
 
 async function renderTeacherExams(){
-  const snap = isAdmin()
-    ? await getDocs(collection(db, "examens"))
-    : await getDocs(query(collection(db, "examens"), where("professeurUid", "==", currentUser.uid)));
-  const exams = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  let exams = [];
 
+if(isAdmin()){
+  const snap = await getDocs(collection(db, "examens"));
+  exams = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}else{
+  const [byUidSnap, byIdSnap] = await Promise.all([
+    getDocs(query(
+      collection(db, "examens"),
+      where("professeurUid", "==", currentUser.uid)
+    )),
+    getDocs(query(
+      collection(db, "examens"),
+      where("professeurId", "==", currentUser.uid)
+    ))
+  ]);
+
+  const merged = new Map();
+  byUidSnap.docs.forEach(d => merged.set(d.id, { id: d.id, ...d.data() }));
+  byIdSnap.docs.forEach(d => merged.set(d.id, { id: d.id, ...d.data() }));
+  exams = Array.from(merged.values());
+}
+  
   $("pageContent").innerHTML = `
     <div class="card">
       <div class="page-head">
@@ -3095,7 +3131,18 @@ async function showAttempts(exam){
   const area = $("examExtra");
   area.innerHTML = '<div class="card">Chargement des tentatives...</div>';
   try{
-    const snap = await getDocs(query(collection(db, "tentatives_examens"), where("examenId", "==", exam.id)));
+    const attemptsQuery = isAdmin()
+  ? query(
+      collection(db, "tentatives_examens"),
+      where("examenId", "==", exam.id)
+    )
+  : query(
+      collection(db, "tentatives_examens"),
+      where("examenId", "==", exam.id),
+      where("professeurUid", "==", currentUser.uid)
+    );
+
+const snap = await getDocs(attemptsQuery);
     const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     const qs = parseQuestions(exam);
     area.innerHTML = `
@@ -3138,14 +3185,11 @@ async function gradeAttempt(a, exam){
 
   qs.forEach((q, i) => {
     const saved = (a.notesQuestions || {})[i];
-    const expected = String(q.correctAnswer || "").trim().toLowerCase();
-    const given = String(answers[i] || "").trim().toLowerCase();
-
     const isObjective = ["qcm", "vrai_faux", "trou"].includes(q.type);
 
-    const automaticScore = isObjective && expected && given && expected === given
-      ? (Number(q.points) || 1)
-      : 0;
+const automaticScore = isObjective && answersMatch(answers[i], q.correctAnswer)
+  ? (Number(q.points) || 1)
+  : 0;
 
     initialNotes[i] = saved !== undefined
       ? Number(saved)
