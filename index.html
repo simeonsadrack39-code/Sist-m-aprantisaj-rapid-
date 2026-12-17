@@ -2033,12 +2033,7 @@ async function renderModule(m){
   let examensRemis = [];
   let examensById = {};
 
-  if(m.id === "remises" && (isAdmin() || role === "professeur")){
-    try{
-      const [attemptSnap, examSnap] = isAdmin()
-      
-  
-  if(m.id === "remises" && (isAdmin() || role === "professeur")){
+    if(m.id === "remises" && (isAdmin() || role === "professeur")){
     try{
       const attemptSnap = isAdmin()
         ? await getDocs(collection(db, "tentatives_examens"))
