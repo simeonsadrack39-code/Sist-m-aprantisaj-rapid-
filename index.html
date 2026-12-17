@@ -393,11 +393,21 @@ function isWithinDateWindow(item){
   return now >= debut && now <= fin;
 }
 
+
 function isPublishedItem(item){
   if(!item) return false;
-  if(item.publie === false || item.statut === "brouillon") return false;
-  return true;
+
+  const publie = item.publie === undefined
+    ? true
+    : item.publie === true;
+
+  const statut = item.statut === undefined
+    ? "publie"
+    : item.statut;
+
+  return publie && ["publie", "published"].includes(statut);
 }
+
 
 function extractDriveFileId(rawUrl){
   if(!rawUrl) return null;
@@ -2650,7 +2660,11 @@ async function ouvrirSoumissionDevoir(devoir){
       await openPage("devoirs", false);
       return;
     }
-  }catch(err){}
+  }catch(err){
+    console.error("Erreur vérification remise existante :", err);
+    toast("Impossible de vérifier vos anciennes soumissions : " + friendly(err), true);
+    return;
+  }
 
   const titre = devoir.titre || "Devoir";
   const zone = $("recordFormArea");
