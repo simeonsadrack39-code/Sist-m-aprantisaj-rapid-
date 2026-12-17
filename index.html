@@ -2030,7 +2030,32 @@ async function renderModule(m){
       studentRemises = remSnap.docs.map(d => d.data());
     }catch(err){}
   }
+  let examensRemis = [];
+  let examensById = {};
 
+  if(m.id === "remises" && (isAdmin() || role === "professeur")){
+    try{
+      const [attemptSnap, examSnap] = isAdmin()
+        ? await Promise.all([
+            getDocs(collection(db, "tentatives_examens")),
+            getDocs(collection(db, "examens"))
+          ])
+        : await Promise.all([
+            getDocs(query(collection(db, "tentatives_examens"), where("professeurUid", "==", uid))),
+            getDocs(query(collection(db, "examens"), where("professeurUid", "==", uid)))
+          ]);
+
+      examensRemis = attemptSnap.docs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .filter(a => a.statut === "termine");
+
+      examSnap.docs.forEach(d => {
+        examensById[d.id] = { id: d.id, ...d.data() };
+      });
+    }catch(e){
+      console.error("Erreur chargement examens remis :", e);
+    }
+  }
   const canAdd = canAddModule(m.id);
   const canEdit = canEditModule(m.id);
   const catLabels = {
@@ -2063,7 +2088,23 @@ async function renderModule(m){
           </div>
         </div>
       ` : ""}
-      <div id="recordFormArea"></div>
+      ${m.id === "remises" && (isAdmin() || role === "professeur") ? `
+  <div class="card">
+    <h3>Examens remis à corriger</h3>
+    ${examensRemis.length ? examensRemis.map(a => `
+      <div class="actions" style="margin:10px 0;padding:10px;border-bottom:1px solid #ddd;">
+        <div>
+          <b>${esc(a.titre || examensById[a.examenId]?.titre || "Examen")}</b>
+          <div class="muted">${esc(nomUtilisateurLisible(a.etudiantId) || a.etudiantEmail || "Élève")}</div>
+        </div>
+        <button class="btn danger" type="button" data-correct-exam="${esc(a.id)}">
+          Corriger l'examen
+        </button>
+      </div>
+    `).join("") : '<p class="muted">Aucun examen remis à corriger.</p>'}
+  </div>
+` : ""}
+<div id="recordFormArea"></div>
       <div class="table-wrap">
         <table>
           <thead>
@@ -2164,6 +2205,30 @@ async function renderModule(m){
           toast(friendly(e), true);
         }
       }
+    };
+  });
+    $("pageContent").querySelectorAll("[data-correct-exam]").forEach(b => {
+    b.onclick = async () => {
+      const attempt = examensRemis.find(a => a.id === b.dataset.correctExam);
+      if(!attempt){
+        toast("Tentative introuvable.", true);
+        return;
+      }
+
+      const exam = examensById[attempt.examenId];
+      if(!exam){
+        toast("Examen introuvable.", true);
+        return;
+      }
+
+      await openPage("examens", false);
+      await showAttempts(exam);
+
+      const gradeButton = Array.from(
+        document.querySelectorAll("#examExtra [data-grade]")
+      ).find(btn => btn.dataset.grade === attempt.id);
+
+      if(gradeButton) gradeButton.click();
     };
   });
 }
@@ -2907,10 +2972,12 @@ async function renderExams(){
     try{
       attempts = (await getDocs(query(collection(db, "tentatives_examens"), where("etudiantId", "==", currentUser.uid)))).docs.map(d => ({ id: d.id, ...d.data() }));
     }catch(e){}
-
+    const examsToShow = exams.filter(e =>
+      !attempts.some(a => a.examenId === e.id && a.statut === "termine")
+    );
     $("pageContent").innerHTML = `
       <div class="card">
-        <h3>Mes examens (${exams.length})</h3>
+        <h3>Mes examens (${examsToShow.length})</h3>
         <div class="table-wrap">
           <table>
             <thead>
@@ -2921,7 +2988,7 @@ async function renderExams(){
               </tr>
             </thead>
             <tbody>
-              ${exams.map(e => {
+              ${examsToShow.map(e => {
                 const done = attempts.find(x => x.examenId === e.id && x.statut === "termine");
                 const ongoing = attempts.find(x => x.examenId === e.id && x.statut === "en_cours");
                 const statusBadge = done
@@ -3045,7 +3112,26 @@ async function gradeAttempt(a, exam){
   const answers = a.reponses || {};
   const area = $("gradeArea");
   const maxDefault = qs.reduce((s, q) => s + (Number(q.points) || 1), 0) || Number(exam.noteMax || 20);
+  const initialNotes = {};
+  let initialTotal = 0;
 
+  qs.forEach((q, i) => {
+    const saved = (a.notesQuestions || {})[i];
+    const expected = String(q.correctAnswer || "").trim().toLowerCase();
+    const given = String(answers[i] || "").trim().toLowerCase();
+
+    const isObjective = ["qcm", "vrai_faux", "trou"].includes(q.type);
+
+    const automaticScore = isObjective && expected && given && expected === given
+      ? (Number(q.points) || 1)
+      : 0;
+
+    initialNotes[i] = saved !== undefined
+      ? Number(saved)
+      : automaticScore;
+
+    initialTotal += initialNotes[i];
+  });
   area.innerHTML = `
     <div class="card" style="margin-top:12px;">
       <h4>Correction & Notation — ${esc(nomUtilisateurLisible(a.etudiantId) || a.etudiantEmail)}</h4>
@@ -3055,12 +3141,12 @@ async function gradeAttempt(a, exam){
             <h4>Question ${i + 1} (${Number(q.points) || 1} pts) : ${esc(q.question)}</h4>
             <p><b>Réponse de l'élève :</b> ${esc(answers[i] || "Aucune réponse")}</p>
             <label>Points attribués (max ${Number(q.points) || 1})</label>
-            <input type="number" name="pts_${i}" min="0" max="${Number(q.points) || 1}" step="0.5" value="${Number((a.notesQuestions || {})[i] ?? (q.type === "qcm" && String(answers[i] || "").trim().toLowerCase() === String(q.correctAnswer || "").trim().toLowerCase() ? (Number(q.points) || 1) : 0))}" required>
+            <input type="number" name="pts_${i}" min="0" max="${Number(q.points) || 1}" step="0.5" value="${initialNotes[i]}" required>
           </div>
         `).join("")}
         <div class="field">
           <label>Note totale (/ ${maxDefault})</label>
-          <input type="number" name="noteTotale" min="0" max="${maxDefault}" step="0.5" value="${Number(a.noteObtenue || 0)}" required>
+          <input type="number" name="noteTotale" min="0" max="${maxDefault}" step="0.5" value="${initialTotal}" required>
         </div>
         <div class="field">
           <label>Appréciation / Commentaire</label>
@@ -3239,6 +3325,7 @@ function updateTimer(){
   }
 }
 
+
 async function submitExam(auto){
   if(!activeExam || !activeAttempt || examSubmittedLock) return;
   examSubmittedLock = true;
@@ -3247,12 +3334,46 @@ async function submitExam(auto){
   const exam = activeExam, a = activeAttempt;
   if($("answerForm")) answerCache = collectAnswers();
   const answers = { ...answerCache };
+
   if($("submitExam")) $("submitExam").disabled = true;
+
+  // Correction automatique des questions objectives
+  const qs = parseQuestions(exam);
+  const notesQuestions = {};
+  let autoScore = 0;
+
+  qs.forEach((q, i) => {
+    const expected = String(q.correctAnswer || "").trim().toLowerCase();
+    const given = String(answers[i] || "").trim().toLowerCase();
+
+    const isObjective = ["qcm", "vrai_faux", "trou"].includes(q.type);
+    const points = Number(q.points) || 1;
+
+    const score = isObjective && expected && given && expected === given
+      ? points
+      : 0;
+
+    notesQuestions[i] = score;
+
+    if(isObjective) autoScore += score;
+  });
+
+  const maxDefault = qs.reduce(
+    (total, q) => total + (Number(q.points) || 1), 0
+  );
+
+  // Vérifier s'il reste des questions à corriger manuellement
+  const hasManualQuestions = qs.some(q => q.type === "ecrit");
 
   try{
     await saveQueue.catch(() => {});
+
     await updateDoc(doc(db, "tentatives_examens", a.id), {
       reponses: answers,
+      notesQuestions,
+      noteObtenue: autoScore,
+      noteMax: maxDefault,
+      correctionManuelle: hasManualQuestions,
       statut: "termine",
       remisAutomatiquement: !!auto,
       dateRemise: stamp(),
@@ -3274,12 +3395,25 @@ async function submitExam(auto){
     $("pageContent").innerHTML = `
       <div class="card">
         <h3>✅ Examen soumis avec succès</h3>
-        <div class="notice">${auto ? "Temps écoulé. Votre examen a été transmis automatiquement." : "Votre examen a bien été enregistré et transmis."}</div>
-        <p><strong>Statut :</strong> Soumis (en attente de consultation/correction).</p>
-        <button class="btn primary" id="backExams" type="button">Retourner aux examens</button>
+        <div class="notice">
+          ${auto
+            ? "Temps écoulé. Votre examen a été transmis automatiquement."
+            : "Votre examen a bien été enregistré et transmis."}
+        </div>
+        <p><strong>Note automatique :</strong> ${autoScore}/${maxDefault}</p>
+        <p><strong>Statut :</strong> Soumis
+          ${hasManualQuestions
+            ? "(en attente de correction des questions rédactionnelles)."
+            : "(correction automatique effectuée)."}
+        </p>
+        <button class="btn primary" id="backExams" type="button">
+          Retourner aux examens
+        </button>
       </div>
     `;
+
     $("backExams").onclick = () => openPage("examens", false);
+
   }catch(e){
     console.error("Erreur soumission examen :", e);
     examSubmittedLock = false;
@@ -3287,6 +3421,7 @@ async function submitExam(auto){
     toast(friendly(e), true);
   }
 }
+
 
 function telechargerPhotoCours(photoData, nomFichier){
   if(!photoData) return toast("Photo introuvable.", true);
