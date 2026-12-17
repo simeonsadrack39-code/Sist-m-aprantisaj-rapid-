@@ -3434,17 +3434,13 @@ async function submitExam(auto){
   try{
     await saveQueue.catch(() => {});
 
-    await updateDoc(doc(db, "tentatives_examens", a.id), {
-      reponses: answers,
-      notesQuestions,
-      noteObtenue: autoScore,
-      noteMax: maxDefault,
-      correctionManuelle: hasManualQuestions,
-      statut: "termine",
-      remisAutomatiquement: !!auto,
-      dateRemise: stamp(),
-      updatedAt: stamp()
-    });
+await updateDoc(doc(db, "tentatives_examens", a.id), {
+  reponses: answers,
+  statut: "termine",
+  remisAutomatiquement: !!auto,
+  dateRemise: stamp(),
+  updatedAt: stamp()
+});
 
     await logActivity({
       type: "examen_soumis",
