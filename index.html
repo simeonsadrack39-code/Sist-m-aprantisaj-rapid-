@@ -2037,6 +2037,7 @@ async function renderModule(m){
     try{
       const [attemptSnap, examSnap] = isAdmin()
       
+  
   if(m.id === "remises" && (isAdmin() || role === "professeur")){
     try{
       const attemptSnap = isAdmin()
@@ -2068,6 +2069,7 @@ async function renderModule(m){
       console.error("Erreur chargement examens remis :", e);
     }
   }
+
 
   const canAdd = canAddModule(m.id);
   const canEdit = canEditModule(m.id);
