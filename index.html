@@ -1370,7 +1370,7 @@ async function markPageAsSeen(page){
 
   setSeenIds("remises", [...new Set(ids)]);
 }
-      }else if(page === "examens"){
+      else if(page === "examens"){
         const snap = isAdmin()
           ? await getDocs(collection(db, "tentatives_examens"))
           : await getDocs(query(collection(db, "tentatives_examens"), where("professeurUid", "==", uid)));
