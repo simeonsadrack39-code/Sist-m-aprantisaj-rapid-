@@ -4798,6 +4798,37 @@ for(const u of users){
     const etudiants = etudiantsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
     const eleves = elevesSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
+    // Synchroniser l'annuaire public sans données privées
+    for(const u of users){
+      const ref = doc(db, "annuaire_utilisateurs", u.id);
+
+      if(u.status === "accepted"){
+        const assignedClasses = new Set(
+          Array.isArray(u.classIds) ? u.classIds.map(String) : []
+        );
+
+        if(u.classeId) assignedClasses.add(String(u.classeId));
+
+        if(u.role === "professeur"){
+          affectations
+            .filter(a => a.professeurUid === u.id && a.classeId)
+            .forEach(a => assignedClasses.add(String(a.classeId)));
+        }
+
+        await setDoc(ref, {
+          uid: u.id,
+          nom: u.nom || "",
+          prenom: u.prenom || "",
+          role: u.role || "",
+          status: "accepted",
+          classeId: u.classeId || "",
+          classIds: Array.from(assignedClasses)
+        });
+      }else{
+        await deleteDoc(ref);
+      }
+    }
+
     const classMap = new Map();
     classes.forEach(c => classMap.set(c.id, c));
     const matiereMap = new Map();
