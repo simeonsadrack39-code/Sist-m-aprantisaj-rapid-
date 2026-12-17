@@ -2036,26 +2036,39 @@ async function renderModule(m){
   if(m.id === "remises" && (isAdmin() || role === "professeur")){
     try{
       const [attemptSnap, examSnap] = isAdmin()
-        ? await Promise.all([
-            getDocs(collection(db, "tentatives_examens")),
-            getDocs(collection(db, "examens"))
-          ])
-        : await Promise.all([
-            getDocs(query(collection(db, "tentatives_examens"), where("professeurUid", "==", uid))),
-            getDocs(query(collection(db, "examens"), where("professeurUid", "==", uid)))
-          ]);
+      
+  if(m.id === "remises" && (isAdmin() || role === "professeur")){
+    try{
+      const attemptSnap = isAdmin()
+        ? await getDocs(collection(db, "tentatives_examens"))
+        : await getDocs(query(
+            collection(db, "tentatives_examens"),
+            where("professeurUid", "==", uid)
+          ));
 
       examensRemis = attemptSnap.docs
         .map(d => ({ id: d.id, ...d.data() }))
         .filter(a => a.statut === "termine");
 
-      examSnap.docs.forEach(d => {
-        examensById[d.id] = { id: d.id, ...d.data() };
-      });
+      for(const a of examensRemis){
+        const examenId = a.examenId || a.examId;
+
+        if(!examenId || examensById[examenId]) continue;
+
+        const examDoc = await getDoc(doc(db, "examens", examenId));
+
+        if(examDoc.exists()){
+          examensById[examenId] = {
+            id: examDoc.id,
+            ...examDoc.data()
+          };
+        }
+      }
     }catch(e){
       console.error("Erreur chargement examens remis :", e);
     }
   }
+
   const canAdd = canAddModule(m.id);
   const canEdit = canEditModule(m.id);
   const catLabels = {
@@ -2215,7 +2228,8 @@ async function renderModule(m){
         return;
       }
 
-      const exam = examensById[attempt.examenId];
+      const examenId = attempt.examenId || attempt.examId;
+const exam = examensById[examenId];
       if(!exam){
         toast("Examen introuvable.", true);
         return;
