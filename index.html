@@ -2286,9 +2286,10 @@ async function ouvrirSoumissionDevoir(devoir){
         ${hasQuestions ? qs.map((q, i) => `
           <div class="exam-question">
             <h4>Question ${i + 1} — ${Number(q.points) || 1} point(s)</h4>
-            <p>${esc(q.question)}</p>
+<div class="muted"><strong>Type :</strong> ${esc(questionTypeLabel(q.type))}</div>
+<p>${esc(q.question)}</p>
             ${q.type === "qcm" || q.type === "vrai_faux"
-  ? (q.options || []).map(o => `<label class="exam-option"><input type="radio" name="q${i}" value="${esc(o)}" required><span>${esc(o)}</span></label>`).join("")
+  ? (q.options || (q.type === "vrai_faux" ? ["Vrai", "Faux"] : [])).map(o => `<label class="exam-option"><input type="radio" name="q${i}" value="${esc(o)}" required><span>${esc(o)}</span></label>`).join("")
   : q.type === "trou"
     ? `<input type="text" name="q${i}" placeholder="Complétez la réponse..." required>`
     : `<textarea name="q${i}" placeholder="Votre réponse..." required></textarea>`}
@@ -2947,7 +2948,16 @@ function parseQuestions(exam){
     return [];
   }
 }
+function questionTypeLabel(type){
+  const labels = {
+    qcm: "Chwa miltip (QCM)",
+    vrai_faux: "Vre oswa Fo",
+    trou: "Kesyon pou konplete",
+    ecrit: "Kesyon ouvè"
+  };
 
+  return labels[type] || "Kesyon";
+}
 function fmtTime(ms){
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
@@ -3262,7 +3272,8 @@ function renderExamAttempt(){
         ${qs.map((q, i) => `
           <div class="exam-question">
             <h4>Question ${i + 1} — ${Number(q.points) || 1} point(s)</h4>
-            <p>${esc(q.question)}</p>
+<div class="muted"><strong>Type :</strong> ${esc(questionTypeLabel(q.type))}</div>
+<p>${esc(q.question)}</p>
             ${q.type === "qcm" || q.type === "vrai_faux"
   ? (q.options || (q.type === "vrai_faux" ? ["Vrai", "Faux"] : [])).map(o => `<label class="exam-option"><input type="radio" name="q${i}" value="${esc(o)}" ${String(answerCache[i] ?? "") === String(o) ? "checked" : ""}><span>${esc(o)}</span></label>`).join("")
   : q.type === "trou"
