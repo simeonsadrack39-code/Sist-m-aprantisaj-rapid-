@@ -2625,13 +2625,30 @@ async function renderModule(m){
     };
   });
 }
-
-async function ouvrirSoumissionDevoir(devoir){
+   async function ouvrirSoumissionDevoir(devoir){
   if(!isStudent() || !currentUser || !devoir) return;
 
-  const profilClasseId = String(currentProfile?.classeId || "").trim();
-  const profilClassIds = Array.isArray(currentProfile?.classIds)
-    ? currentProfile.classIds.map(id => String(id).trim()).filter(Boolean)
+  let freshProfile = currentProfile;
+  try{
+    const userSnap = await getDoc(doc(db, "users", currentUser.uid));
+    if(userSnap.exists()){
+      freshProfile = { id: userSnap.id, ...userSnap.data() };
+      currentProfile = freshProfile;
+    }
+  }catch(err){
+    console.warn("Lecture profil utilisateur avant soumission :", err);
+  }
+
+  const dbStatus = String(freshProfile?.status || "").trim();
+  const dbRole = String(freshProfile?.role || "").trim().toLowerCase();
+  if(dbStatus !== "accepted" || !["eleve", "etudiant"].includes(dbRole)){
+    toast("Votre profil n'est pas autorisé à soumettre ce devoir.", true);
+    return;
+  }
+
+  const profilClasseId = String(freshProfile?.classeId || "").trim();
+  const profilClassIds = Array.isArray(freshProfile?.classIds)
+    ? freshProfile.classIds.map(id => String(id).trim()).filter(Boolean)
     : [];
 
   const devoirClasseId = String(devoir.classeId || "").trim();
@@ -2805,6 +2822,7 @@ async function ouvrirSoumissionDevoir(devoir){
     }
   };
 }
+    
 
 async function recordForm(m, r){
   const area = $("recordFormArea");
