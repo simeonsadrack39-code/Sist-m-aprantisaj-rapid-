@@ -4924,4 +4924,123 @@ async function renderResourceControlSection(standalone = true, targetContainerId
     "classes", "matieres", "cours", "annees_academiques", "affectations",
     "inscriptions", "devoirs", "examens", "tentatives_examens", "remises",
     "resultats", "bulletins", "videos", "documents", "annonces", "notes_cours",
-    "horaires_cours", "horaires
+    "horaires_cours", "horaires_examens", "messages", "activites", "statistiques",
+    "configuration"
+  ];
+
+  const statsPerCollection = await Promise.all(
+    collectionNames.map(async colName => {
+      try{
+        const snap = await getDocs(collection(db, colName));
+        let bytes = 0;
+        snap.docs.forEach(d => {
+          try{ bytes += new Blob([JSON.stringify(d.data())]).size; }catch(err){ bytes += JSON.stringify(d.data()).length * 2; }
+        });
+        totalDocuments += snap.size;
+        totalSizeBytes += bytes;
+        return { colName, count: snap.size, bytes };
+      }catch(e){
+        return { colName, count: 0, bytes: 0 };
+      }
+    })
+  );
+
+  const estimatedReadQuota = 50000;
+  const estimatedWriteQuota = 20000;
+  const estimatedStorageBytes = 1024 * 1024 * 1024;
+  const readPct = Math.min(100, Math.round((totalDocuments / estimatedReadQuota) * 100));
+  const writePct = Math.min(100, Math.round(((totalDocuments * 0.4) / estimatedWriteQuota) * 100));
+  const storagePct = Math.min(100, Math.max(1, Number(((totalSizeBytes / estimatedStorageBytes) * 100).toFixed(2))));
+
+  const alertLevel = storagePct >= 80 || readPct >= 80
+    ? { label: "Critique", cls: "alert-critique" }
+    : (storagePct >= 50 || readPct >= 50 ? { label: "Vigilance", cls: "alert-vigilance" } : { label: "Normal", cls: "alert-normal" });
+
+  const formatSize = bytes => bytes < 1024 ? `${bytes} o` : (bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(2)} Ko` : `${(bytes / (1024 * 1024)).toFixed(2)} Mo`);
+
+  const html = `
+    <div class="card" id="resourceControlCard">
+      <div class="page-head">
+        <div>
+          <h3>🛡️ Contrôle des ressources & Maintenance Firestore</h3>
+          <p class="muted">Surveillance du volume de données et gestion de l'état de l'application.</p>
+        </div>
+        <span class="badge ${alertLevel.cls}">État : ${esc(alertLevel.label)}</span>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat"><small>Documents Firestore</small><strong>${totalDocuments}</strong></div>
+        <div class="stat"><small>Taille estimée des données</small><strong>${esc(formatSize(totalSizeBytes))}</strong></div>
+        <div class="stat"><small>Lecture estimée</small><strong>${readPct}%</strong></div>
+        <div class="stat"><small>Écriture estimée</small><strong>${writePct}%</strong></div>
+        <div class="stat"><small>Stockage estimé</small><strong>${storagePct}%</strong></div>
+      </div>
+
+      <div class="card" style="background:#f8fafc;">
+        <h4>Contrôle d'accès de l'application</h4>
+        <p class="muted">État actuel : <strong>${appFerme ? "Application Fermée" : "Application Ouverte"}</strong></p>
+        <div class="actions">
+          <button class="btn ${appFerme ? "success" : "danger"}" type="button" id="rcToggleAppBtn">${appFerme ? "Ouvrir l'application" : "Fermer l'application"}</button>
+          <button class="btn secondary" type="button" id="rcRefreshBtn">Actualiser les statistiques</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  if(standalone){
+    $("pageContent").innerHTML = html;
+  }else if(targetContainerId && $(targetContainerId)){
+    $(targetContainerId).innerHTML = html;
+  }
+
+  const attachEvents = () => {
+    const toggleBtn = $("rcToggleAppBtn");
+    const refreshBtn = $("rcRefreshBtn");
+    if(toggleBtn){
+      toggleBtn.onclick = async () => {
+        try{
+          const nextClosed = !appFerme;
+          await setDoc(doc(db, "configuration", "app_state"), { ferme: nextClosed, updatedAt: stamp() }, { merge: true });
+          toast(nextClosed ? "Application fermée pour les non-administrateurs." : "Application ouverte.");
+          await renderResourceControlSection(standalone, targetContainerId);
+        }catch(e){
+          toast(friendly(e), true);
+        }
+      };
+    }
+    if(refreshBtn){
+      refreshBtn.onclick = () => renderResourceControlSection(standalone, targetContainerId);
+    }
+  };
+  attachEvents();
+}
+
+async function renderBackup(){
+  if(!isAdmin()) return;
+  const out = {};
+  for(const m of modules){
+    try{ out[m.collection] = (await getDocs(collection(db, m.collection))).docs.map(d => ({ id: d.id, ...d.data() })); }
+    catch(e){ out[m.collection] = []; }
+  }
+  const json = JSON.stringify(out, null, 2);
+  $("pageContent").innerHTML = `<div class="card"><h3>Sauvegarde JSON</h3><p class="muted">Export complet des collections Firestore.</p><button class="btn primary" id="dl" type="button">Télécharger la sauvegarde</button><textarea style="margin-top:12px;min-height:220px" readonly>${esc(json)}</textarea></div>`;
+  $("dl").onclick = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+    a.download = "inlv-sauvegarde-" + new Date().toISOString().slice(0, 10) + ".json";
+    a.click();
+  };
+}
+
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installPrompt = e; });
+$("installBtn").addEventListener("click", async () => {
+  if(installPrompt){ installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; }
+  else toast("Utilisez le menu de votre navigateur pour installer l'application.");
+});
+
+if("serviceWorker" in navigator){
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+}
+</script>
+</body>
+</html>
