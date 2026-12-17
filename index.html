@@ -1247,34 +1247,63 @@ try{
   }
 
   if(isAdmin() || isProfessor()){
-    try{
-      const [rSnap, aSnap] = isAdmin()
-        ? await Promise.all([getDocs(collection(db, "remises")), getDocs(collection(db, "tentatives_examens"))])
-        : await Promise.all([
-            getDocs(query(collection(db, "remises"), where("professeurUid", "==", uid))),
-            getDocs(query(collection(db, "tentatives_examens"), where("professeurUid", "==", uid)))
-          ]);
+  try{
+    let rDocs = [];
+    let aDocs = [];
 
-      const pendingRemises = rSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(r =>
-        (r.statut === "soumis" || r.dateRemise || r.contenu !== undefined) &&
-        (r.note100 === undefined || r.note100 === "") &&
-        !seenRemises.has(r.id)
-      );
-      const pendingExamens = aSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(a =>
-        a.statut === "termine" && !seenExamens.has(a.id)
-      );
+    if(isAdmin()){
+      const [rSnap, aSnap] = await Promise.all([
+        getDocs(collection(db, "remises")),
+        getDocs(collection(db, "tentatives_examens"))
+      ]);
+      rDocs = rSnap.docs;
+      aDocs = aSnap.docs;
+    }else{
+      const [rSnap, rSnap2, aSnap, aSnap2] = await Promise.all([
+        getDocs(query(collection(db, "remises"), where("professeurUid", "==", uid))),
+        getDocs(query(collection(db, "remises"), where("professeurId", "==", uid))),
+        getDocs(query(collection(db, "tentatives_examens"), where("professeurUid", "==", uid))),
+        getDocs(query(collection(db, "tentatives_examens"), where("professeurId", "==", uid)))
+      ]);
 
-      notificationCounts = {
-        remises: pendingRemises.length,
-        examens: pendingExamens.length,
-        messages: unreadMessagesCount,
-        annonces: annCount
-      };
-    }catch(e){
-      notificationCounts = { remises: 0, examens: 0, messages: unreadMessagesCount, annonces: annCount };
+      rDocs = [...rSnap.docs, ...rSnap2.docs];
+      aDocs = [...aSnap.docs, ...aSnap2.docs];
     }
-    return;
+
+    const remisesMap = new Map();
+    rDocs.forEach(d => remisesMap.set(d.id, {id:d.id, ...d.data()}));
+
+    const attemptsMap = new Map();
+    aDocs.forEach(d => attemptsMap.set(d.id, {id:d.id, ...d.data()}));
+
+    const pendingRemises = Array.from(remisesMap.values()).filter(r =>
+      (r.statut === "soumis" || r.dateRemise || r.contenu !== undefined) &&
+      (r.note100 === undefined || r.note100 === "") &&
+      !seenRemises.has(r.id)
+    );
+
+    const pendingExamens = Array.from(attemptsMap.values()).filter(a =>
+      a.statut === "termine" &&
+      !a.dateCorrection &&
+      !seenRemises.has(a.id)
+    );
+
+    notificationCounts = {
+      remises: pendingRemises.length + pendingExamens.length,
+      examens: 0,
+      messages: unreadMessagesCount,
+      annonces: annCount
+    };
+  }catch(e){
+    notificationCounts = {
+      remises: 0,
+      examens: 0,
+      messages: unreadMessagesCount,
+      annonces: annCount
+    };
   }
+  return;
+}
 
   if(isStudent()){
     try{
@@ -1311,10 +1340,36 @@ async function markPageAsSeen(page){
       setSeenIds("annonces", list.filter(canViewAnnonce).map(x => x.id));
     }else if(isAdmin() || isProfessor()){
       if(page === "remises"){
-        const snap = isAdmin()
-          ? await getDocs(collection(db, "remises"))
-          : await getDocs(query(collection(db, "remises"), where("professeurUid", "==", uid)));
-        setSeenIds("remises", snap.docs.map(d => d.id));
+  let ids = [];
+
+  if(isAdmin()){
+    const [rSnap, aSnap] = await Promise.all([
+      getDocs(collection(db, "remises")),
+      getDocs(collection(db, "tentatives_examens"))
+    ]);
+
+    ids = [
+      ...rSnap.docs.map(d => d.id),
+      ...aSnap.docs.map(d => d.id)
+    ];
+  }else{
+    const [r1, r2, a1, a2] = await Promise.all([
+      getDocs(query(collection(db, "remises"), where("professeurUid", "==", uid))),
+      getDocs(query(collection(db, "remises"), where("professeurId", "==", uid))),
+      getDocs(query(collection(db, "tentatives_examens"), where("professeurUid", "==", uid))),
+      getDocs(query(collection(db, "tentatives_examens"), where("professeurId", "==", uid)))
+    ]);
+
+    ids = [
+      ...r1.docs.map(d => d.id),
+      ...r2.docs.map(d => d.id),
+      ...a1.docs.map(d => d.id),
+      ...a2.docs.map(d => d.id)
+    ];
+  }
+
+  setSeenIds("remises", [...new Set(ids)]);
+}
       }else if(page === "examens"){
         const snap = isAdmin()
           ? await getDocs(collection(db, "tentatives_examens"))
@@ -1431,8 +1486,7 @@ window.goPage = p => openPage(p, true);
 function renderRedNotificationStrip(){
   const items = [];
   if(isAdmin() || isProfessor()){
-    if((notificationCounts.remises || 0) > 0) items.push({ page: "remises", label: "Devoirs remis à traiter", count: notificationCounts.remises });
-    if((notificationCounts.examens || 0) > 0) items.push({ page: "examens", label: "Examens remis à consulter", count: notificationCounts.examens });
+    if((notificationCounts.remises || 0) > 0) items.push({ page: "remises", label: "Travaux et examens à corriger", count: notificationCounts.remises });
     if((notificationCounts.messages || 0) > 0) items.push({ page: "messages", label: "Messages non lus", count: notificationCounts.messages });
     if((notificationCounts.annonces || 0) > 0) items.push({ page: "annonces", label: "Nouvelles annonces", count: notificationCounts.annonces });
   }else if(isStudent()){
@@ -2163,6 +2217,7 @@ examensRemis = Array.from(tentativesUniques.values());
     `).join("") : '<p class="muted">Aucun examen remis à corriger.</p>'}
   </div>
 ` : ""}
+<div id="examExtra"></div>
 <div id="recordFormArea"></div>
       <div class="table-wrap">
         <table>
@@ -2198,11 +2253,11 @@ examensRemis = Array.from(tentativesUniques.values());
                         k === "url"
                           ? `<a href="${esc(r[k])}" target="_blank" rel="noopener noreferrer">Ouvrir / Télécharger</a>`
                           : (m.id === "remises" && k === "contenu"
-                              ? ((isAdmin() || role === "professeur") ? renderQuestionAnswerPairs(linkedQuestions, r.reponses || val, attachments) : formatAnswersHtml(val))
-                              : esc(val))
+    ? renderQuestionAnswerPairs(linkedQuestions, r.reponses || val, attachments)
+    : esc(val))
                       }</div>`;
                     }).join("") || esc(r.titre || r.id)}
-                    ${m.id === "remises" && !r.contenu && (isAdmin() || role === "professeur") ? `<div style="margin-top:6px;">${renderQuestionAnswerPairs(linkedQuestions, r.reponses, attachments)}</div>` : ""}
+                    ${m.id === "remises" && !r.contenu ? `<div style="margin-top:6px;">${renderQuestionAnswerPairs(linkedQuestions, r.reponses, attachments)}</div>` : ""}
                     ${isStudent() && m.id === "devoirs" ? `<div style="margin-top:6px;"><span class="badge ${alreadySubmitted ? "" : "wait"}">${alreadySubmitted ? "Déjà soumis" : "Non soumis"}</span></div>` : ""}
                     ${isStudent() && (m.id === "documents" || m.id === "videos") && r.url ? `<div style="margin-top:8px;"><a class="btn secondary" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">📥 Télécharger / Ouvrir</a></div>` : ""}
                   </td>
@@ -2281,7 +2336,6 @@ const exam = examensById[examenId];
         return;
       }
 
-      await openPage("examens", false);
       await showAttempts(exam);
 
       const gradeButton = Array.from(
@@ -3167,19 +3221,45 @@ async function showAttempts(exam){
   const area = $("examExtra");
   area.innerHTML = '<div class="card">Chargement des tentatives...</div>';
   try{
-    const attemptsQuery = isAdmin()
-  ? query(
+    let snaps = [];
+
+if(isAdmin()){
+  snaps = await Promise.all([
+    getDocs(query(
       collection(db, "tentatives_examens"),
       where("examenId", "==", exam.id)
-    )
-  : query(
+    )),
+    getDocs(query(
       collection(db, "tentatives_examens"),
+      where("examId", "==", exam.id)
+    ))
+  ]);
+}else{
+  snaps = await Promise.all([
+    getDocs(query(collection(db, "tentatives_examens"),
       where("examenId", "==", exam.id),
-      where("professeurUid", "==", currentUser.uid)
-    );
+      where("professeurUid", "==", currentUser.uid))),
+    getDocs(query(collection(db, "tentatives_examens"),
+      where("examenId", "==", exam.id),
+      where("professeurId", "==", currentUser.uid))),
+    getDocs(query(collection(db, "tentatives_examens"),
+      where("examId", "==", exam.id),
+      where("professeurUid", "==", currentUser.uid))),
+    getDocs(query(collection(db, "tentatives_examens"),
+      where("examId", "==", exam.id),
+      where("professeurId", "==", currentUser.uid)))
+  ]);
+}
 
-const snap = await getDocs(attemptsQuery);
-    const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+const rowsMap = new Map();
+
+snaps.forEach(snap => {
+  snap.docs.forEach(d => {
+    rowsMap.set(d.id, {id: d.id, ...d.data()});
+  });
+});
+
+const rows = Array.from(rowsMap.values());
     const qs = parseQuestions(exam);
     area.innerHTML = `
       <div class="card">
