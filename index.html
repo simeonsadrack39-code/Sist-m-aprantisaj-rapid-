@@ -1703,7 +1703,7 @@ async function renderMessages(){
   let recipients = [];
 
   try{
-    const uSnap = await getDocs(collection(db, "users"));
+    const uSnap = await getDocs(collection(db, "annuaire_utilisateurs"));
     const allUsers = uSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(u => u.id !== uid && u.status === "accepted");
     allUsers.forEach(u => {
       cacheNomsUtilisateurs[u.id] = [u.nom, u.prenom].filter(Boolean).join(" ") || u.email || u.id;
@@ -4765,6 +4765,32 @@ async function renderUsers(){
     ]);
 
     const users = usersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    // Synchroniser uniquement les profils acceptés dans l'annuaire
+for(const u of users){
+  const ref = doc(db, "annuaire_utilisateurs", u.id);
+
+  if(u.status === "accepted"){
+    const publicData = {
+      uid: u.id,
+      nom: u.nom || "",
+      prenom: u.prenom || "",
+      role: u.role || "",
+      status: "accepted",
+      classeId: u.classeId || "",
+      classIds: Array.isArray(u.classIds) ? u.classIds : []
+    };
+
+    const oldSnap = await getDoc(ref);
+
+    if(!oldSnap.exists() ||
+       JSON.stringify(oldSnap.data()) !== JSON.stringify(publicData)){
+      await setDoc(ref, publicData);
+    }
+  }else{
+    const oldSnap = await getDoc(ref);
+    if(oldSnap.exists()) await deleteDoc(ref);
+  }
+}
     const classes = classesSnap.docs.map(d => ({ id: d.id, ...d.data() }));
     const matieres = matieresSnap.docs.map(d => ({ id: d.id, ...d.data() }));
     const affectations = affectationsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
