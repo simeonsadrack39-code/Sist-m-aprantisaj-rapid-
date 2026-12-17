@@ -2618,11 +2618,25 @@ async function renderModule(m){
 
 async function ouvrirSoumissionDevoir(devoir){
   if(!isStudent() || !currentUser || !devoir) return;
-  const classeId = String(currentProfile?.classeId || "");
-  if(devoir.classeId && classeId && String(devoir.classeId) !== classeId){
-    toast("Ce devoir n'est pas pour votre classe.", true);
+
+  const profilClasseId = String(currentProfile?.classeId || "").trim();
+  const profilClassIds = Array.isArray(currentProfile?.classIds)
+    ? currentProfile.classIds.map(id => String(id).trim()).filter(Boolean)
+    : [];
+
+  const devoirClasseId = String(devoir.classeId || "").trim();
+
+  const assignedClassIds = [...new Set([
+    profilClasseId,
+    ...profilClassIds
+  ].filter(Boolean))];
+
+  if(!devoirClasseId || !assignedClassIds.includes(devoirClasseId)){
+    toast("Votre classe ne correspond pas à celle de ce devoir.", true);
     return;
   }
+
+  const classeId = devoirClasseId;
   if(devoir.dateLimite && Date.now() > parseDateMs(devoir.dateLimite, Infinity)){
     toast("La date limite de ce devoir est dépassée.", true);
     await openPage("devoirs", false);
