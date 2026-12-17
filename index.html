@@ -2105,6 +2105,10 @@ examensRemis = Array.from(tentativesUniques.values());
           };
         }
       }
+            examensRemis = examensRemis.filter(a => {
+        const examenId = a.examenId || a.examId;
+        return !!examenId && !!examensById[examenId];
+      });
     }catch(e){
       console.error("Erreur chargement examens remis :", e);
     }
