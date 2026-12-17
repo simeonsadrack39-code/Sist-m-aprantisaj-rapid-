@@ -2055,10 +2055,34 @@ async function renderModule(m){
             where("professeurUid", "==", uid)
           ));
 
-      examensRemis = attemptSnap.docs
-        .map(d => ({ id: d.id, ...d.data() }))
-        .filter(a => a.statut === "termine");
+      const toutesLesTentatives = attemptSnap.docs
+  .map(d => ({ id: d.id, ...d.data() }))
+  .filter(a => a.statut === "termine");
 
+const tentativesUniques = new Map();
+
+toutesLesTentatives.forEach(a => {
+  const examenId = a.examenId || a.examId;
+  const key = `${examenId}_${a.etudiantId}`;
+
+  const ancienne = tentativesUniques.get(key);
+
+  const dateNouvelle = a.dateRemise?.toMillis
+    ? a.dateRemise.toMillis()
+    : new Date(a.dateRemise || a.updatedAt || 0).getTime();
+
+  const dateAncienne = ancienne
+    ? (ancienne.dateRemise?.toMillis
+        ? ancienne.dateRemise.toMillis()
+        : new Date(ancienne.dateRemise || ancienne.updatedAt || 0).getTime())
+    : 0;
+
+  if (!ancienne || dateNouvelle >= dateAncienne) {
+    tentativesUniques.set(key, a);
+  }
+});
+
+examensRemis = Array.from(tentativesUniques.values());
       for(const a of examensRemis){
         const examenId = a.examenId || a.examId;
 
