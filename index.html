@@ -342,6 +342,8 @@ let examSubmittedLock = false;
 let cacheNomsUtilisateurs = {};
 let cacheNomsClasses = {};
 let cacheNomsMatieres = {};
+  let referenceCacheUid = "";
+let referenceCacheAt = 0;
 let notificationCounts = {};
 
 function esc(v){
@@ -760,7 +762,25 @@ async function chargerNomsMatieres(){
     });
   }catch(e){}
 }
+async function chargerDonneesReference(force = false){
+  if(!currentUser) return;
 
+  const uid = currentUser.uid;
+  const cacheValide =
+    referenceCacheUid === uid &&
+    (Date.now() - referenceCacheAt) < 300000;
+
+  if(!force && cacheValide) return;
+
+  await Promise.all([
+    chargerNomsClasses(),
+    chargerNomsMatieres(),
+    chargerNomsUtilisateurs()
+  ]);
+
+  referenceCacheUid = uid;
+  referenceCacheAt = Date.now();
+}
 function nomMatiereLisible(id){
   if(!id) return "—";
   return cacheNomsMatieres[id] || id;
@@ -885,12 +905,12 @@ async function completeLogin(user){
     $("app").classList.remove("hidden");
     $("userInfo").textContent = `${[currentProfile.prenom, currentProfile.nom].filter(Boolean).join(" ") || user.displayName || user.email} — ${roleName(currentProfile.role)}`;
     pageHistory = [];
-    await chargerNomsClasses();
-    await chargerNomsMatieres();
-    await chargerNomsUtilisateurs();
-    await updateNotificationCounts();
-    buildNavigation();
-    await openPage("accueil", false);
+    
+await chargerDonneesReference();
+await updateNotificationCounts();
+buildNavigation();
+await openPage("accueil", false);
+
   }catch(e){
     console.error(e);
     await signOut(auth).catch(() => {});
@@ -901,12 +921,18 @@ async function completeLogin(user){
     loginLock = false;
   }
 }
-
 onAuthStateChanged(auth, u => {
   if(!u){
     stopTimer();
     currentUser = null;
     currentProfile = null;
+
+    cacheNomsUtilisateurs = {};
+    cacheNomsClasses = {};
+    cacheNomsMatieres = {};
+    referenceCacheUid = "";
+    referenceCacheAt = 0;
+
     pageHistory = [];
     $("app").classList.add("hidden");
     $("authScreen").classList.remove("hidden");
@@ -1421,8 +1447,10 @@ async function markPageAsSeen(page){
         setSeenIds("documents", snap.docs.map(d => d.id));
       }
     }
-    await updateNotificationCounts();
-    buildNavigation();
+    if(page !== "messages"){
+  await updateNotificationCounts();
+  buildNavigation();
+}
   }catch(e){}
 }
 
@@ -1465,13 +1493,11 @@ async function openPage(page, pushHist = true){
       pageHistory.push(currentPage);
       if(pageHistory.length > 25) pageHistory.shift();
     }
-    currentPage = page;
-    await chargerNomsClasses();
-    await chargerNomsMatieres();
-    await chargerNomsUtilisateurs();
-    await updateNotificationCounts();
-    buildNavigation();
-    await markPageAsSeen(page);
+    
+currentPage = page;
+await chargerDonneesReference();
+await markPageAsSeen(page);
+
 
     const mod = modules.find(m => m.id === page);
     const titles = {
@@ -1675,10 +1701,6 @@ async function renderDashboard(){
   }
 
   $("pageContent").innerHTML = html;
-
-  if(isAdmin() && $("dashboardResourceControl")){
-    await renderResourceControlSection(false, "dashboardResourceControl");
-  }
 
   if($("toggleAppStatusBtn")){
     $("toggleAppStatusBtn").onclick = async () => {
