@@ -962,9 +962,16 @@ async function completeLogin(user){
     pageHistory = [];
 
     await chargerDonneesReference();
-    await updateNotificationCounts("accueil", false);
-    buildNavigation();
-    await openPage("accueil", false);
+
+try{
+  await updateNotificationCounts("accueil", false);
+}catch(e){
+  console.warn("Erreur de chargement des notifications :", e);
+  notificationCounts = {};
+}
+
+buildNavigation();
+await openPage("accueil", false);
   }catch(e){
     console.error(e);
     await signOut(auth).catch(() => {});
