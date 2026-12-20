@@ -1257,7 +1257,7 @@ function isExamAttemptCorrected(a){
   return false;
 }
 
-async function updateNotificationCounts(){
+async function updateNotificationCounts(skipPage = ""){
   if(!currentUser) return;
   const uid = currentUser.uid;
   const cl = currentProfile?.classeId || "";
@@ -1291,8 +1291,8 @@ async function updateNotificationCounts(){
 
   let annCount = 0;
   try{
-    const annList = await getAnnoncesAutorisees();
-    annCount = annList.filter(a => isWithinDateWindow(a) && canViewAnnonce(a) && !seenAnnonces.has(a.id)).length;
+    const annList = skipPage === "annonces" ? [] : await getAnnoncesAutorisees();
+annCount = annList.filter(a => isWithinDateWindow(a) && canViewAnnonce(a) && !seenAnnonces.has(a.id)).length;
   }catch(e){
     annCount = 0;
   }
@@ -1301,25 +1301,26 @@ async function updateNotificationCounts(){
     try{
       let rDocs = [];
       let aDocs = [];
+if(skipPage !== "remises"){
+  if(isAdmin()){
+    const [rSnap, aSnap] = await Promise.all([
+      getDocs(collection(db, "remises")),
+      getDocs(collection(db, "tentatives_examens"))
+    ]);
+    rDocs = rSnap.docs;
+    aDocs = aSnap.docs;
+  }else{
+    const [rSnap, rSnap2, aSnap, aSnap2] = await Promise.all([
+      getDocs(query(collection(db, "remises"), where("professeurUid", "==", uid))),
+      getDocs(query(collection(db, "remises"), where("professeurId", "==", uid))),
+      getDocs(query(collection(db, "tentatives_examens"), where("professeurUid", "==", uid))),
+      getDocs(query(collection(db, "tentatives_examens"), where("professeurId", "==", uid)))
+    ]);
 
-      if(isAdmin()){
-        const [rSnap, aSnap] = await Promise.all([
-          getDocs(collection(db, "remises")),
-          getDocs(collection(db, "tentatives_examens"))
-        ]);
-        rDocs = rSnap.docs;
-        aDocs = aSnap.docs;
-      }else{
-        const [rSnap, rSnap2, aSnap, aSnap2] = await Promise.all([
-          getDocs(query(collection(db, "remises"), where("professeurUid", "==", uid))),
-          getDocs(query(collection(db, "remises"), where("professeurId", "==", uid))),
-          getDocs(query(collection(db, "tentatives_examens"), where("professeurUid", "==", uid))),
-          getDocs(query(collection(db, "tentatives_examens"), where("professeurId", "==", uid)))
-        ]);
-
-        rDocs = [...rSnap.docs, ...rSnap2.docs];
-        aDocs = [...aSnap.docs, ...aSnap2.docs];
-      }
+    rDocs = [...rSnap.docs, ...rSnap2.docs];
+    aDocs = [...aSnap.docs, ...aSnap2.docs];
+  }
+}
 
       const remisesMap = new Map();
       rDocs.forEach(d => remisesMap.set(d.id, { id: d.id, ...d.data() }));
@@ -1361,12 +1362,12 @@ async function updateNotificationCounts(){
   if(isStudent()){
     try{
       const [devSnap, exSnap, resSnap, bullSnap, docSnap] = await Promise.all([
-        cl ? getDocs(query(collection(db, "devoirs"), where("classeId", "==", cl))) : Promise.resolve({ docs: [] }),
-        cl ? getDocs(query(collection(db, "examens"), where("classeId", "==", cl))) : Promise.resolve({ docs: [] }),
-        getDocs(query(collection(db, "resultats"), where("etudiantId", "==", uid))),
-        getDocs(query(collection(db, "bulletins"), where("etudiantId", "==", uid), where("publie", "==", true))),
-        cl ? getDocs(query(collection(db, "documents"), where("classeId", "==", cl))) : Promise.resolve({ docs: [] })
-      ]);
+  skipPage === "devoirs" || !cl ? Promise.resolve({ docs: [] }) : getDocs(query(collection(db, "devoirs"), where("classeId", "==", cl))),
+  skipPage === "examens" || !cl ? Promise.resolve({ docs: [] }) : getDocs(query(collection(db, "examens"), where("classeId", "==", cl))),
+  skipPage === "resultats" ? Promise.resolve({ docs: [] }) : getDocs(query(collection(db, "resultats"), where("etudiantId", "==", uid))),
+  skipPage === "bulletin" ? Promise.resolve({ docs: [] }) : getDocs(query(collection(db, "bulletins"), where("etudiantId", "==", uid), where("publie", "==", true))),
+  skipPage === "documents" || !cl ? Promise.resolve({ docs: [] }) : getDocs(query(collection(db, "documents"), where("classeId", "==", cl)))
+]);
 
       notificationCounts = {
         devoirs: devSnap.docs.filter(d => isPublishedItem(d.data()) && !seenDevoirs.has(d.id)).length,
@@ -1448,7 +1449,7 @@ async function markPageAsSeen(page){
       }
     }
     if(page !== "messages"){
-  await updateNotificationCounts();
+  await updateNotificationCounts(page);
   buildNavigation();
 }
   }catch(e){}
