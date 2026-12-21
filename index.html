@@ -306,7 +306,7 @@ footer{text-align:center;padding:18px;color:var(--mut);font-size:12px;border-top
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, signOut, sendEmailVerification, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, addDoc, serverTimestamp, query, where, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, doc, getDoc as firebaseGetDoc, setDoc as firebaseSetDoc, updateDoc as firebaseUpdateDoc, deleteDoc as firebaseDeleteDoc, collection, getDocs as firebaseGetDocs, addDoc as firebaseAddDoc, serverTimestamp, query, where, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCaFe8LGgyTfhLSVpqfHjEd_z0U12SBuvg",
@@ -326,6 +326,104 @@ googleProvider.setCustomParameters({ prompt: "select_account" });
 
 const $ = id => document.getElementById(id);
 const stamp = () => serverTimestamp();
+
+// Cache courte des lectures Firestore : évite de relire les mêmes requêtes
+// lors des navigations répétées. Toute écriture réussie invalide la collection.
+const firestoreReadCache = new Map();
+const FIRESTORE_READ_CACHE_TTL = 7000;
+
+function firestorePathOf(ref){
+  let path = ref?.path;
+  if(!path){
+    const p = ref?._query?.path || ref?._path || ref?._key?.path;
+    if(p){
+      if(typeof p.canonicalString === "function") path = p.canonicalString();
+      else if(typeof p.toString === "function") path = p.toString();
+      else if(Array.isArray(p.segments)) path = p.segments.join("/");
+    }
+  }
+  return String(path || "").replace(/^\/+|\/+$/g, "");
+}
+
+function firestoreCollectionName(ref, isDocument = false){
+  const parts = firestorePathOf(ref).split("/").filter(Boolean);
+  if(isDocument) parts.pop();
+  return parts.length ? parts[parts.length - 1] : "";
+}
+
+function firestoreQueryKey(ref){
+  const target = ref?._query;
+  if(target && typeof target.canonicalId === "function"){
+    return target.canonicalId();
+  }
+  try{
+    return JSON.stringify(target || ref);
+  }catch(e){
+    return firestorePathOf(ref) + "|" + String(ref?.type || "query");
+  }
+}
+
+function invalidateFirestoreReadCache(ref, isDocument = false){
+  const name = firestoreCollectionName(ref, isDocument);
+  if(!name){
+    firestoreReadCache.clear();
+    return;
+  }
+  for(const [key, item] of firestoreReadCache){
+    if(item.collection === name) firestoreReadCache.delete(key);
+  }
+}
+
+async function getDocsCache(ref){
+  const uid = currentUser?.uid || "anonymous";
+  const collectionName = firestoreCollectionName(ref, false);
+  const key = "query|" + uid + "|" + firestoreQueryKey(ref);
+  const cached = firestoreReadCache.get(key);
+  if(cached && Date.now() - cached.time < FIRESTORE_READ_CACHE_TTL){
+    return cached.value;
+  }
+  const result = await firebaseGetDocs(ref);
+  firestoreReadCache.set(key, { value: result, time: Date.now(), collection: collectionName });
+  return result;
+}
+
+async function getDocCache(ref){
+  const uid = currentUser?.uid || "anonymous";
+  const path = firestorePathOf(ref);
+  const key = "doc|" + uid + "|" + path;
+  const cached = firestoreReadCache.get(key);
+  if(cached && Date.now() - cached.time < FIRESTORE_READ_CACHE_TTL){
+    return cached.value;
+  }
+  const result = await firebaseGetDoc(ref);
+  firestoreReadCache.set(key, { value: result, time: Date.now(), collection: firestoreCollectionName(ref, true) });
+  return result;
+}
+
+async function setDocSafe(ref, ...args){
+  const result = await firebaseSetDoc(ref, ...args);
+  invalidateFirestoreReadCache(ref, true);
+  return result;
+}
+
+async function updateDocSafe(ref, ...args){
+  const result = await firebaseUpdateDoc(ref, ...args);
+  invalidateFirestoreReadCache(ref, true);
+  return result;
+}
+
+async function deleteDocSafe(ref, ...args){
+  const result = await firebaseDeleteDoc(ref, ...args);
+  invalidateFirestoreReadCache(ref, true);
+  return result;
+}
+
+async function addDocSafe(ref, ...args){
+  const result = await firebaseAddDoc(ref, ...args);
+  invalidateFirestoreReadCache(ref, false);
+  return result;
+}
+
 
 let currentUser = null;
 let currentProfile = null;
@@ -715,7 +813,7 @@ async function chargerNomsUtilisateurs(){
   if(!currentUser) return;
   try{
     if(isAdmin() || isProfessor()){
-      const snap = await getDocs(collection(db, "users"));
+      const snap = await getDocsCache(collection(db, "users"));
       snap.docs.forEach(d => {
         const data = d.data();
         cacheNomsUtilisateurs[d.id] = [data.nom, data.prenom].filter(Boolean).join(" ") || data.displayName || data.email || d.id;
@@ -735,7 +833,7 @@ function nomUtilisateurLisible(uid){
 async function chargerNomsClasses(){
   if(!currentUser) return;
   try{
-    const snap = await getDocs(collection(db, "classes"));
+    const snap = await getDocsCache(collection(db, "classes"));
     snap.docs.forEach(d => {
       const data = d.data();
       const nom = data.nom || data.code || d.id;
@@ -753,7 +851,7 @@ function nomClasseLisible(id){
 async function chargerNomsMatieres(){
   if(!currentUser) return;
   try{
-    const snap = await getDocs(collection(db, "matieres"));
+    const snap = await getDocsCache(collection(db, "matieres"));
     snap.docs.forEach(d => {
       const data = d.data();
       const nom = data.nom || data.code || d.id;
@@ -797,7 +895,7 @@ async function getProfessorClassIds(){
   }
   if(uid){
     try{
-      const affSnap = await getDocs(query(collection(db, "affectations"), where("professeurUid", "==", uid)));
+      const affSnap = await getDocsCache(query(collection(db, "affectations"), where("professeurUid", "==", uid)));
       affSnap.docs.forEach(d => {
         const cId = d.data()?.classeId;
         if(cId) ids.add(String(cId));
@@ -811,7 +909,7 @@ async function getProfessorClassIds(){
 async function logActivity({ type, title, details = "", classeId = "", matiereId = "", targetStudentId = "" }){
   if(!currentUser) return;
   try{
-    await addDoc(collection(db, "activites"), {
+    await addDocSafe(collection(db, "activites"), {
       type: String(type || "activite"),
       titre: String(title || "Activité académique"),
       details: String(details || ""),
@@ -830,7 +928,7 @@ async function logActivity({ type, title, details = "", classeId = "", matiereId
 
 async function ensureProfile(user){
   const ref = doc(db, "users", user.uid);
-  const snap = await getDoc(ref);
+  const snap = await getDocCache(ref);
   const email = (user.email || "").toLowerCase();
   const admin = email === ADMIN_EMAIL.toLowerCase();
 
@@ -844,13 +942,13 @@ async function ensureProfile(user){
       createdAt: stamp(),
       updatedAt: stamp()
     };
-    await setDoc(ref, profile);
+    await setDocSafe(ref, profile);
     return profile;
   }
 
   let profile = snap.data();
   if(admin && (profile.role !== "administrateur" || profile.status !== "accepted")){
-    await updateDoc(ref, {
+    await updateDocSafe(ref, {
       role: "administrateur",
       status: "accepted",
       email: user.email || ADMIN_EMAIL,
@@ -864,7 +962,7 @@ async function ensureProfile(user){
 async function checkAppOpenState(){
   if(isAdmin()) return true;
   try{
-    const snap = await getDoc(doc(db, "configuration", "app_state"));
+    const snap = await getDocCache(doc(db, "configuration", "app_state"));
     if(snap.exists() && snap.data().ferme === true) return false;
   }catch(e){}
   return true;
@@ -926,6 +1024,7 @@ onAuthStateChanged(auth, u => {
     stopTimer();
     currentUser = null;
     currentProfile = null;
+    firestoreReadCache.clear();
 
     cacheNomsUtilisateurs = {};
     cacheNomsClasses = {};
@@ -974,7 +1073,7 @@ async function chargerClassesInscription(){
   selectClasse.innerHTML = '<option value="">Chargement des classes...</option>';
   selectClasse.disabled = true;
   try{
-    const snap = await getDocs(collection(db, "classes"));
+    const snap = await getDocsCache(collection(db, "classes"));
     const classes = snap.docs
       .map(d => ({ id: d.id, ...d.data() }))
       .filter(c => c.actif !== false && c.active !== false)
@@ -1052,7 +1151,7 @@ $("registerBtn").addEventListener("click", async () => {
     if(role === "professeur") profileData.specialite = specialite;
     else { profileData.niveau = niveau; profileData.classeId = classeId; profileData.classIds = classeId ? [classeId] : []; }
 
-    await setDoc(doc(db, "users", credential.user.uid), { ...profileData, createdAt: stamp() }, { merge: true });
+    await setDocSafe(doc(db, "users", credential.user.uid), { ...profileData, createdAt: stamp() }, { merge: true });
     await sendEmailVerification(credential.user);
     await signOut(auth);
     $("regPassword").value = "";
@@ -1184,14 +1283,14 @@ async function getAnnoncesAutorisees(){
   const ref = collection(db, "annonces");
 
   if(isAdmin()){
-    return (await getDocs(ref)).docs.map(d => ({
+    return (await getDocsCache(ref)).docs.map(d => ({
       id: d.id,
       ...d.data()
     }));
   }
 
   if(isStudent()){
-    const snap = await getDocs(
+    const snap = await getDocsCache(
       query(ref, where("categorie", "==", "etudiants"))
     );
     return snap.docs.map(d => ({
@@ -1201,7 +1300,7 @@ async function getAnnoncesAutorisees(){
   }
 
   if(isProfessor()){
-    const snap = await getDocs(
+    const snap = await getDocsCache(
       query(ref, where("categorie", "==", "professeurs"))
     );
     return snap.docs.map(d => ({
@@ -1272,8 +1371,8 @@ async function updateNotificationCounts(skipPage = ""){
   let unreadMessagesCount = 0;
   try{
     const [sentSnap, receivedSnap] = await Promise.all([
-      getDocs(query(collection(db, "messages"), where("senderUid", "==", uid), limit(120))),
-      getDocs(query(collection(db, "messages"), where("recipientUid", "==", uid), limit(120)))
+      getDocsCache(query(collection(db, "messages"), where("senderUid", "==", uid), limit(120))),
+      getDocsCache(query(collection(db, "messages"), where("recipientUid", "==", uid), limit(120)))
     ]);
 
     const mMap = new Map();
@@ -1304,17 +1403,17 @@ annCount = annList.filter(a => isWithinDateWindow(a) && canViewAnnonce(a) && !se
 if(skipPage !== "remises"){
   if(isAdmin()){
     const [rSnap, aSnap] = await Promise.all([
-      getDocs(collection(db, "remises")),
-      getDocs(collection(db, "tentatives_examens"))
+      getDocsCache(collection(db, "remises")),
+      getDocsCache(collection(db, "tentatives_examens"))
     ]);
     rDocs = rSnap.docs;
     aDocs = aSnap.docs;
   }else{
     const [rSnap, rSnap2, aSnap, aSnap2] = await Promise.all([
-      getDocs(query(collection(db, "remises"), where("professeurUid", "==", uid))),
-      getDocs(query(collection(db, "remises"), where("professeurId", "==", uid))),
-      getDocs(query(collection(db, "tentatives_examens"), where("professeurUid", "==", uid))),
-      getDocs(query(collection(db, "tentatives_examens"), where("professeurId", "==", uid)))
+      getDocsCache(query(collection(db, "remises"), where("professeurUid", "==", uid))),
+      getDocsCache(query(collection(db, "remises"), where("professeurId", "==", uid))),
+      getDocsCache(query(collection(db, "tentatives_examens"), where("professeurUid", "==", uid))),
+      getDocsCache(query(collection(db, "tentatives_examens"), where("professeurId", "==", uid)))
     ]);
 
     rDocs = [...rSnap.docs, ...rSnap2.docs];
@@ -1362,11 +1461,11 @@ if(skipPage !== "remises"){
   if(isStudent()){
     try{
       const [devSnap, exSnap, resSnap, bullSnap, docSnap] = await Promise.all([
-  skipPage === "devoirs" || !cl ? Promise.resolve({ docs: [] }) : getDocs(query(collection(db, "devoirs"), where("classeId", "==", cl))),
-  skipPage === "examens" || !cl ? Promise.resolve({ docs: [] }) : getDocs(query(collection(db, "examens"), where("classeId", "==", cl))),
-  skipPage === "resultats" ? Promise.resolve({ docs: [] }) : getDocs(query(collection(db, "resultats"), where("etudiantId", "==", uid))),
-  skipPage === "bulletin" ? Promise.resolve({ docs: [] }) : getDocs(query(collection(db, "bulletins"), where("etudiantId", "==", uid), where("publie", "==", true))),
-  skipPage === "documents" || !cl ? Promise.resolve({ docs: [] }) : getDocs(query(collection(db, "documents"), where("classeId", "==", cl)))
+  skipPage === "devoirs" || !cl ? Promise.resolve({ docs: [] }) : getDocsCache(query(collection(db, "devoirs"), where("classeId", "==", cl))),
+  skipPage === "examens" || !cl ? Promise.resolve({ docs: [] }) : getDocsCache(query(collection(db, "examens"), where("classeId", "==", cl))),
+  skipPage === "resultats" ? Promise.resolve({ docs: [] }) : getDocsCache(query(collection(db, "resultats"), where("etudiantId", "==", uid))),
+  skipPage === "bulletin" ? Promise.resolve({ docs: [] }) : getDocsCache(query(collection(db, "bulletins"), where("etudiantId", "==", uid), where("publie", "==", true))),
+  skipPage === "documents" || !cl ? Promise.resolve({ docs: [] }) : getDocsCache(query(collection(db, "documents"), where("classeId", "==", cl)))
 ]);
 
       notificationCounts = {
@@ -1398,8 +1497,8 @@ async function markPageAsSeen(page){
 
         if(isAdmin()){
           const [rSnap, aSnap] = await Promise.all([
-            getDocs(collection(db, "remises")),
-            getDocs(collection(db, "tentatives_examens"))
+            getDocsCache(collection(db, "remises")),
+            getDocsCache(collection(db, "tentatives_examens"))
           ]);
 
           ids = [
@@ -1408,10 +1507,10 @@ async function markPageAsSeen(page){
           ];
         }else{
           const [r1, r2, a1, a2] = await Promise.all([
-            getDocs(query(collection(db, "remises"), where("professeurUid", "==", uid))),
-            getDocs(query(collection(db, "remises"), where("professeurId", "==", uid))),
-            getDocs(query(collection(db, "tentatives_examens"), where("professeurUid", "==", uid))),
-            getDocs(query(collection(db, "tentatives_examens"), where("professeurId", "==", uid)))
+            getDocsCache(query(collection(db, "remises"), where("professeurUid", "==", uid))),
+            getDocsCache(query(collection(db, "remises"), where("professeurId", "==", uid))),
+            getDocsCache(query(collection(db, "tentatives_examens"), where("professeurUid", "==", uid))),
+            getDocsCache(query(collection(db, "tentatives_examens"), where("professeurId", "==", uid)))
           ]);
 
           ids = [
@@ -1426,25 +1525,25 @@ async function markPageAsSeen(page){
       }
       else if(page === "examens"){
         const snap = isAdmin()
-          ? await getDocs(collection(db, "tentatives_examens"))
-          : await getDocs(query(collection(db, "tentatives_examens"), where("professeurUid", "==", uid)));
+          ? await getDocsCache(collection(db, "tentatives_examens"))
+          : await getDocsCache(query(collection(db, "tentatives_examens"), where("professeurUid", "==", uid)));
         setSeenIds("examens", snap.docs.map(d => d.id));
       }
     }else if(isStudent()){
       if(page === "devoirs" && cl){
-        const snap = await getDocs(query(collection(db, "devoirs"), where("classeId", "==", cl)));
+        const snap = await getDocsCache(query(collection(db, "devoirs"), where("classeId", "==", cl)));
         setSeenIds("devoirs", snap.docs.map(d => d.id));
       }else if(page === "examens" && cl){
-        const snap = await getDocs(query(collection(db, "examens"), where("classeId", "==", cl)));
+        const snap = await getDocsCache(query(collection(db, "examens"), where("classeId", "==", cl)));
         setSeenIds("examens", snap.docs.map(d => d.id));
       }else if(page === "resultats"){
-        const snap = await getDocs(query(collection(db, "resultats"), where("etudiantId", "==", uid)));
+        const snap = await getDocsCache(query(collection(db, "resultats"), where("etudiantId", "==", uid)));
         setSeenIds("resultats", snap.docs.map(d => d.id));
       }else if(page === "bulletin"){
-        const snap = await getDocs(query(collection(db, "bulletins"), where("etudiantId", "==", uid), where("publie", "==", true)));
+        const snap = await getDocsCache(query(collection(db, "bulletins"), where("etudiantId", "==", uid), where("publie", "==", true)));
         setSeenIds("bulletin", snap.docs.map(d => d.id));
       }else if(page === "documents" && cl){
-        const snap = await getDocs(query(collection(db, "documents"), where("classeId", "==", cl)));
+        const snap = await getDocsCache(query(collection(db, "documents"), where("classeId", "==", cl)));
         setSeenIds("documents", snap.docs.map(d => d.id));
       }
     }
@@ -1579,12 +1678,12 @@ async function renderDashboard(){
 
   if(isAdmin()){
     const names = ["etudiants","eleves","professeurs","classes","cours","devoirs","examens"];
-    const counts = await Promise.all(names.map(async n => (await getDocs(collection(db, n))).size));
-    const waiting = await getDocs(query(collection(db, "users"), where("status", "==", "attente")));
+    const counts = await Promise.all(names.map(async n => (await getDocsCache(collection(db, n))).size));
+    const waiting = await getDocsCache(query(collection(db, "users"), where("status", "==", "attente")));
 
     let appOpenState = true;
     try{
-      const stSnap = await getDoc(doc(db, "configuration", "app_state"));
+      const stSnap = await getDocCache(doc(db, "configuration", "app_state"));
       if(stSnap.exists() && stSnap.data().ferme === true) appOpenState = false;
     }catch(e){}
 
@@ -1637,9 +1736,9 @@ async function renderDashboard(){
   }else if(currentProfile.role === "professeur"){
     const uid = currentUser.uid;
     const [myDev, myEx, myRem] = await Promise.all([
-      getDocs(query(collection(db, "devoirs"), where("professeurUid", "==", uid))),
-      getDocs(query(collection(db, "examens"), where("professeurUid", "==", uid))),
-      getDocs(query(collection(db, "remises"), where("professeurUid", "==", uid)))
+      getDocsCache(query(collection(db, "devoirs"), where("professeurUid", "==", uid))),
+      getDocsCache(query(collection(db, "examens"), where("professeurUid", "==", uid))),
+      getDocsCache(query(collection(db, "remises"), where("professeurUid", "==", uid)))
     ]);
     const remList = myRem.docs.map(d => d.data());
     const pendingCorrections = remList.filter(r => !isRemiseCorrected(r)).length;
@@ -1669,10 +1768,10 @@ async function renderDashboard(){
     const uid = currentUser.uid;
     const cl = currentProfile?.classeId || "";
     const [myCours, myDev, myEx, myRes] = await Promise.all([
-      cl ? getDocs(query(collection(db, "cours"), where("classeId", "==", cl))) : Promise.resolve({ size: 0 }),
-      cl ? getDocs(query(collection(db, "devoirs"), where("classeId", "==", cl))) : Promise.resolve({ size: 0 }),
-      cl ? getDocs(query(collection(db, "examens"), where("classeId", "==", cl))) : Promise.resolve({ size: 0 }),
-      getDocs(query(collection(db, "resultats"), where("etudiantId", "==", uid)))
+      cl ? getDocsCache(query(collection(db, "cours"), where("classeId", "==", cl))) : Promise.resolve({ size: 0 }),
+      cl ? getDocsCache(query(collection(db, "devoirs"), where("classeId", "==", cl))) : Promise.resolve({ size: 0 }),
+      cl ? getDocsCache(query(collection(db, "examens"), where("classeId", "==", cl))) : Promise.resolve({ size: 0 }),
+      getDocsCache(query(collection(db, "resultats"), where("etudiantId", "==", uid)))
     ]);
     const resList = myRes.docs.map(d => d.data());
     const lastGrade = resList.length ? (resList[resList.length - 1].note20 ?? resList[resList.length - 1].note100 ?? "—") : "—";
@@ -1707,10 +1806,10 @@ async function renderDashboard(){
     $("toggleAppStatusBtn").onclick = async () => {
       try{
         let appOpenState = true;
-        const stSnap = await getDoc(doc(db, "configuration", "app_state"));
+        const stSnap = await getDocCache(doc(db, "configuration", "app_state"));
         if(stSnap.exists() && stSnap.data().ferme === true) appOpenState = false;
         const newState = !appOpenState;
-        await setDoc(doc(db, "configuration", "app_state"), { ferme: !newState, updatedAt: stamp() }, { merge: true });
+        await setDocSafe(doc(db, "configuration", "app_state"), { ferme: !newState, updatedAt: stamp() }, { merge: true });
         toast(newState ? "Application ouverte." : "Application fermée pour maintenance.");
         await renderDashboard();
       }catch(e){
@@ -1726,14 +1825,14 @@ async function renderMessages(){
   let recipients = [];
 
   try{
-    const uSnap = await getDocs(collection(db, "annuaire_utilisateurs"));
+    const uSnap = await getDocsCache(collection(db, "annuaire_utilisateurs"));
     const allUsers = uSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(u => u.id !== uid && u.status === "accepted");
     allUsers.forEach(u => {
       cacheNomsUtilisateurs[u.id] = [u.nom, u.prenom].filter(Boolean).join(" ") || u.email || u.id;
     });
     const [sentSnap, receivedSnap] = await Promise.all([
-      getDocs(query(collection(db, "messages"), where("senderUid", "==", uid), limit(120))),
-      getDocs(query(collection(db, "messages"), where("recipientUid", "==", uid), limit(120)))
+      getDocsCache(query(collection(db, "messages"), where("senderUid", "==", uid), limit(120))),
+      getDocsCache(query(collection(db, "messages"), where("recipientUid", "==", uid), limit(120)))
     ]);
 
     const mMap = new Map();
@@ -1758,7 +1857,7 @@ async function renderMessages(){
       const profIdsInClass = new Set();
       if(myClass){
         try{
-          const affSnap = await getDocs(query(collection(db, "affectations"), where("classeId", "==", myClass)));
+          const affSnap = await getDocsCache(query(collection(db, "affectations"), where("classeId", "==", myClass)));
           affSnap.docs.forEach(d => {
             if(d.data().professeurUid) profIdsInClass.add(d.data().professeurUid);
           });
@@ -1784,7 +1883,7 @@ async function renderMessages(){
     if(m.senderUid !== uid && (!Array.isArray(m.readBy) || !m.readBy.includes(uid))){
       try{
         const nextRead = [...new Set([...(Array.isArray(m.readBy) ? m.readBy : []), uid])];
-        await updateDoc(doc(db, "messages", m.id), { readBy: nextRead });
+        await updateDocSafe(doc(db, "messages", m.id), { readBy: nextRead });
         m.readBy = nextRead;
       }catch(e){}
     }
@@ -1856,7 +1955,7 @@ async function renderMessages(){
       if(!texte) return toast("Le message ne peut pas être vide.", true);
       if(texte.length > 2000) return toast("Maximum 2000 caractères.", true);
       try{
-        await updateDoc(doc(db, "messages", message.id), { texte, updatedAt: serverTimestamp() });
+        await updateDocSafe(doc(db, "messages", message.id), { texte, updatedAt: serverTimestamp() });
         toast("Message modifié.");
         await renderMessages();
       }catch(e){
@@ -1869,7 +1968,7 @@ async function renderMessages(){
     b.onclick = async () => {
       if(!confirm("Voulez-vous supprimer ce message ?")) return;
       try{
-        await deleteDoc(doc(db, "messages", b.dataset.deleteMessage));
+        await deleteDocSafe(doc(db, "messages", b.dataset.deleteMessage));
         toast("Message supprimé.");
         await renderMessages();
       }catch(e){
@@ -1903,7 +2002,7 @@ async function renderMessages(){
     }
 
     try{
-      await addDoc(collection(db, "messages"), {
+      await addDocSafe(collection(db, "messages"), {
         senderUid: uid,
         senderName: [currentProfile?.prenom, currentProfile?.nom].filter(Boolean).join(" ") || currentUser.displayName || currentUser.email || uid,
         senderRole: currentProfile?.role || "utilisateur",
@@ -1935,7 +2034,7 @@ async function renderActivityHistory(){
   const uid = currentUser.uid;
   let acts = [];
   try{
-    const snap = await getDocs(query(collection(db, "activites"), where("actorUid", "==", uid), limit(60)));
+    const snap = await getDocsCache(query(collection(db, "activites"), where("actorUid", "==", uid), limit(60)));
     acts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   }catch(e){
     $("pageContent").innerHTML = `<div class="card"><div class="message error">${esc(friendly(e))}</div></div>`;
@@ -2008,10 +2107,10 @@ async function renderRemisesSection(m){
   try{
     if(isAdmin()){
       const [rSnap, aSnap, dSnap, eSnap] = await Promise.all([
-        getDocs(collection(db, "remises")),
-        getDocs(collection(db, "tentatives_examens")),
-        getDocs(collection(db, "devoirs")),
-        getDocs(collection(db, "examens"))
+        getDocsCache(collection(db, "remises")),
+        getDocsCache(collection(db, "tentatives_examens")),
+        getDocsCache(collection(db, "devoirs")),
+        getDocsCache(collection(db, "examens"))
       ]);
       remisesDocs = rSnap.docs.map(d => ({ id: d.id, ...d.data() }));
       examAttemptsDocs = aSnap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -2019,14 +2118,14 @@ async function renderRemisesSection(m){
       eSnap.docs.forEach(d => { examensById[d.id] = { id: d.id, ...d.data() }; });
     }else if(role === "professeur"){
       const [r1, r2, a1, a2, d1, d2, e1, e2] = await Promise.all([
-        getDocs(query(collection(db, "remises"), where("professeurUid", "==", uid))),
-        getDocs(query(collection(db, "remises"), where("professeurId", "==", uid))),
-        getDocs(query(collection(db, "tentatives_examens"), where("professeurUid", "==", uid))),
-        getDocs(query(collection(db, "tentatives_examens"), where("professeurId", "==", uid))),
-        getDocs(query(collection(db, "devoirs"), where("professeurUid", "==", uid))),
-        getDocs(query(collection(db, "devoirs"), where("professeurId", "==", uid))),
-        getDocs(query(collection(db, "examens"), where("professeurUid", "==", uid))),
-        getDocs(query(collection(db, "examens"), where("professeurId", "==", uid)))
+        getDocsCache(query(collection(db, "remises"), where("professeurUid", "==", uid))),
+        getDocsCache(query(collection(db, "remises"), where("professeurId", "==", uid))),
+        getDocsCache(query(collection(db, "tentatives_examens"), where("professeurUid", "==", uid))),
+        getDocsCache(query(collection(db, "tentatives_examens"), where("professeurId", "==", uid))),
+        getDocsCache(query(collection(db, "devoirs"), where("professeurUid", "==", uid))),
+        getDocsCache(query(collection(db, "devoirs"), where("professeurId", "==", uid))),
+        getDocsCache(query(collection(db, "examens"), where("professeurUid", "==", uid))),
+        getDocsCache(query(collection(db, "examens"), where("professeurId", "==", uid)))
       ]);
 
       const rMap = new Map();
@@ -2041,10 +2140,10 @@ async function renderRemisesSection(m){
       [...e1.docs, ...e2.docs].forEach(d => { examensById[d.id] = { id: d.id, ...d.data() }; });
     }else if(isStudent()){
       const [rSnap, aSnap, dSnap, eSnap] = await Promise.all([
-        getDocs(query(collection(db, "remises"), where("etudiantId", "==", uid))),
-        getDocs(query(collection(db, "tentatives_examens"), where("etudiantId", "==", uid))),
-        currentProfile?.classeId ? getDocs(query(collection(db, "devoirs"), where("classeId", "==", currentProfile.classeId))) : Promise.resolve({ docs: [] }),
-        currentProfile?.classeId ? getDocs(query(collection(db, "examens"), where("classeId", "==", currentProfile.classeId))) : Promise.resolve({ docs: [] })
+        getDocsCache(query(collection(db, "remises"), where("etudiantId", "==", uid))),
+        getDocsCache(query(collection(db, "tentatives_examens"), where("etudiantId", "==", uid))),
+        currentProfile?.classeId ? getDocsCache(query(collection(db, "devoirs"), where("classeId", "==", currentProfile.classeId))) : Promise.resolve({ docs: [] }),
+        currentProfile?.classeId ? getDocsCache(query(collection(db, "examens"), where("classeId", "==", currentProfile.classeId))) : Promise.resolve({ docs: [] })
       ]);
       remisesDocs = rSnap.docs.map(d => ({ id: d.id, ...d.data() }));
       examAttemptsDocs = aSnap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -2060,7 +2159,7 @@ async function renderRemisesSection(m){
   for(const r of remisesDocs){
     if(r.devoirId && !devoirsById[r.devoirId]){
       try{
-        const ds = await getDoc(doc(db, "devoirs", r.devoirId));
+        const ds = await getDocCache(doc(db, "devoirs", r.devoirId));
         if(ds.exists()) devoirsById[ds.id] = { id: ds.id, ...ds.data() };
       }catch(e){}
     }
@@ -2069,7 +2168,7 @@ async function renderRemisesSection(m){
     const exId = a.examenId || a.examId;
     if(exId && !examensById[exId]){
       try{
-        const es = await getDoc(doc(db, "examens", exId));
+        const es = await getDocCache(doc(db, "examens", exId));
         if(es.exists()) examensById[es.id] = { id: es.id, ...es.data() };
       }catch(e){}
     }
@@ -2251,7 +2350,7 @@ async function renderRemisesSection(m){
       if(!sub || !confirm("Voulez-vous supprimer cette soumission ?")) return;
       try{
         const colName = sub.kind === "examen" ? "tentatives_examens" : "remises";
-        await deleteDoc(doc(db, colName, sub.id));
+        await deleteDocSafe(doc(db, colName, sub.id));
         toast("Soumission supprimée.");
         await renderRemisesSection(m);
       }catch(e){
@@ -2351,7 +2450,7 @@ function openInlineExamCorrection(sub){
     const commentaire = String(fd.get("commentaire") || "").trim();
 
     try{
-      await updateDoc(doc(db, "tentatives_examens", a.id), {
+      await updateDocSafe(doc(db, "tentatives_examens", a.id), {
         notesQuestions,
         noteObtenue: finalScore,
         noteMax: maxDefault,
@@ -2429,7 +2528,7 @@ function openInlineHomeworkCorrection(sub){
     const commentaire = String(fd.get("commentaire") || "").trim();
 
     try{
-      await updateDoc(doc(db, "remises", r.id), {
+      await updateDocSafe(doc(db, "remises", r.id), {
         note100: noteVal,
         noteObtenue: noteVal,
         commentaire,
@@ -2467,12 +2566,12 @@ async function renderModule(m){
       const list = await getAnnoncesAutorisees();
       records = isAdmin() ? list : list.filter(a => isWithinDateWindow(a) && canViewAnnonce(a));
     }else if(isAdmin()){
-      records = (await getDocs(collection(db, m.collection))).docs.map(d => ({ id: d.id, ...d.data() }));
+      records = (await getDocsCache(collection(db, m.collection))).docs.map(d => ({ id: d.id, ...d.data() }));
     }else if(["devoirs", "examens", "videos", "documents", "notes_cours", "cours"].includes(m.id)){
       if(isStudent()){
         const cl = currentProfile?.classeId;
         if(cl){
-          const snap = await getDocs(query(collection(db, m.collection), where("classeId", "==", cl)));
+          const snap = await getDocsCache(query(collection(db, m.collection), where("classeId", "==", cl)));
           records = snap.docs.map(d => ({ id: d.id, ...d.data() }));
           if(["devoirs", "examens"].includes(m.id)){
             records = records.filter(item => isPublishedItem(item));
@@ -2483,8 +2582,8 @@ async function renderModule(m){
         }
       }else if(role === "professeur"){
         const [byUidSnap, byIdSnap] = await Promise.all([
-          getDocs(query(collection(db, m.collection), where("professeurUid", "==", uid))),
-          getDocs(query(collection(db, m.collection), where("professeurId", "==", uid)))
+          getDocsCache(query(collection(db, m.collection), where("professeurUid", "==", uid))),
+          getDocsCache(query(collection(db, m.collection), where("professeurId", "==", uid)))
         ]);
         const mergedMap = new Map();
         byUidSnap.docs.forEach(d => mergedMap.set(d.id, { id: d.id, ...d.data() }));
@@ -2495,15 +2594,15 @@ async function renderModule(m){
       const q = role === "professeur"
         ? query(collection(db, m.collection), where("professeurUid", "==", uid))
         : query(collection(db, m.collection), where("etudiantId", "==", uid));
-      records = (await getDocs(q)).docs.map(d => ({ id: d.id, ...d.data() }));
+      records = (await getDocsCache(q)).docs.map(d => ({ id: d.id, ...d.data() }));
     }else if(m.id === "affectations"){
       if(role === "professeur"){
-        records = (await getDocs(query(collection(db, "affectations"), where("professeurUid", "==", uid)))).docs.map(d => ({ id: d.id, ...d.data() }));
+        records = (await getDocsCache(query(collection(db, "affectations"), where("professeurUid", "==", uid)))).docs.map(d => ({ id: d.id, ...d.data() }));
       }else if(isStudent() && currentProfile?.classeId){
-        records = (await getDocs(query(collection(db, "affectations"), where("classeId", "==", currentProfile.classeId)))).docs.map(d => ({ id: d.id, ...d.data() }));
+        records = (await getDocsCache(query(collection(db, "affectations"), where("classeId", "==", currentProfile.classeId)))).docs.map(d => ({ id: d.id, ...d.data() }));
       }
     }else if(m.id === "inscriptions" && isStudent()){
-      records = (await getDocs(query(collection(db, "inscriptions"), where("etudiantId", "==", uid)))).docs.map(d => ({ id: d.id, ...d.data() }));
+      records = (await getDocsCache(query(collection(db, "inscriptions"), where("etudiantId", "==", uid)))).docs.map(d => ({ id: d.id, ...d.data() }));
     }
   }catch(e){
     $("pageContent").innerHTML = `<div class="card"><div class="message error">${esc(friendly(e))}</div></div>`;
@@ -2513,7 +2612,7 @@ async function renderModule(m){
   let studentRemises = [];
   if(isStudent() && m.id === "devoirs"){
     try{
-      const remSnap = await getDocs(query(collection(db, "remises"), where("etudiantId", "==", uid)));
+      const remSnap = await getDocsCache(query(collection(db, "remises"), where("etudiantId", "==", uid)));
       studentRemises = remSnap.docs.map(d => d.data());
     }catch(err){}
   }
@@ -2637,7 +2736,7 @@ async function renderModule(m){
     b.onclick = async () => {
       if(confirm("Voulez-vous supprimer cette donnée ?")){
         try{
-          await deleteDoc(doc(db, m.collection, b.dataset.del));
+          await deleteDocSafe(doc(db, m.collection, b.dataset.del));
           await logActivity({ type: m.id, title: `Suppression dans ${m.title}`, details: b.dataset.del });
           toast("Supprimé avec succès.");
           await openPage(m.id, false);
@@ -2653,7 +2752,7 @@ async function renderModule(m){
 
   let freshProfile = currentProfile;
   try{
-    const userSnap = await getDoc(doc(db, "users", currentUser.uid));
+    const userSnap = await getDocCache(doc(db, "users", currentUser.uid));
     if(userSnap.exists()){
       freshProfile = { id: userSnap.id, ...userSnap.data() };
       currentProfile = freshProfile;
@@ -2694,7 +2793,7 @@ async function renderModule(m){
   }
 
   try{
-    const existingSnap = await getDocs(query(collection(db, "remises"), where("devoirId", "==", devoir.id), where("etudiantId", "==", currentUser.uid)));
+    const existingSnap = await getDocsCache(query(collection(db, "remises"), where("devoirId", "==", devoir.id), where("etudiantId", "==", currentUser.uid)));
     if(!existingSnap.empty){
       toast("Vous avez déjà soumis ce devoir.", true);
       await openPage("devoirs", false);
@@ -2827,7 +2926,7 @@ async function renderModule(m){
       if(devoir.professeurId) remise.professeurId = devoir.professeurId;
       if(lienDocument) remise.lienDocument = lienDocument;
 
-      await addDoc(collection(db, "remises"), remise);
+      await addDocSafe(collection(db, "remises"), remise);
       await logActivity({
         type: "remise",
         title: `Devoir remis : ${titre}`,
@@ -2857,9 +2956,9 @@ async function recordForm(m, r){
 
   try{
     const [clsSnap, matSnap, coursSnap] = await Promise.all([
-      getDocs(collection(db, "classes")),
-      getDocs(collection(db, "matieres")),
-      getDocs(collection(db, "cours"))
+      getDocsCache(collection(db, "classes")),
+      getDocsCache(collection(db, "matieres")),
+      getDocsCache(collection(db, "cours"))
     ]);
     const allClasses = clsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
     matieresDisponibles = matSnap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -2973,8 +3072,8 @@ async function recordForm(m, r){
 
     try{
       data.updatedAt = stamp();
-      if(r) await updateDoc(doc(db, m.collection, r.id), data);
-      else { data.createdAt = stamp(); await addDoc(collection(db, m.collection), data); }
+      if(r) await updateDocSafe(doc(db, m.collection, r.id), data);
+      else { data.createdAt = stamp(); await addDocSafe(collection(db, m.collection), data); }
 
       if(["cours", "devoirs", "examens", "resultats", "documents", "videos", "remises"].includes(m.id)){
         await logActivity({
@@ -3406,7 +3505,7 @@ async function renderExams(){
   }
 
   try{
-    const snap = await getDocs(query(collection(db, "examens"), where("classeId", "==", cl)));
+    const snap = await getDocsCache(query(collection(db, "examens"), where("classeId", "==", cl)));
     const now = Date.now();
     const exams = snap.docs
       .map(d => ({ id: d.id, ...d.data() }))
@@ -3418,7 +3517,7 @@ async function renderExams(){
 
     let attempts = [];
     try{
-      attempts = (await getDocs(query(collection(db, "tentatives_examens"), where("etudiantId", "==", currentUser.uid)))).docs.map(d => ({ id: d.id, ...d.data() }));
+      attempts = (await getDocsCache(query(collection(db, "tentatives_examens"), where("etudiantId", "==", currentUser.uid)))).docs.map(d => ({ id: d.id, ...d.data() }));
     }catch(e){}
 
     const examsToShow = exams.filter(e =>
@@ -3473,12 +3572,12 @@ async function renderTeacherExams(){
   let exams = [];
 
   if(isAdmin()){
-    const snap = await getDocs(collection(db, "examens"));
+    const snap = await getDocsCache(collection(db, "examens"));
     exams = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   }else{
     const [byUidSnap, byIdSnap] = await Promise.all([
-      getDocs(query(collection(db, "examens"), where("professeurUid", "==", currentUser.uid))),
-      getDocs(query(collection(db, "examens"), where("professeurId", "==", currentUser.uid)))
+      getDocsCache(query(collection(db, "examens"), where("professeurUid", "==", currentUser.uid))),
+      getDocsCache(query(collection(db, "examens"), where("professeurId", "==", currentUser.uid)))
     ]);
 
     const merged = new Map();
@@ -3524,7 +3623,7 @@ async function renderTeacherExams(){
   $("pageContent").querySelectorAll("[data-delete-exam]").forEach(b => b.onclick = async () => {
     if(confirm("Supprimer cet examen ?")){
       try{
-        await deleteDoc(doc(db, "examens", b.dataset.deleteExam));
+        await deleteDocSafe(doc(db, "examens", b.dataset.deleteExam));
         toast("Supprimé.");
         await renderExams();
       }catch(e){
@@ -3543,15 +3642,15 @@ async function showAttempts(exam){
 
     if(isAdmin()){
       snaps = await Promise.all([
-        getDocs(query(collection(db, "tentatives_examens"), where("examenId", "==", exam.id))),
-        getDocs(query(collection(db, "tentatives_examens"), where("examId", "==", exam.id)))
+        getDocsCache(query(collection(db, "tentatives_examens"), where("examenId", "==", exam.id))),
+        getDocsCache(query(collection(db, "tentatives_examens"), where("examId", "==", exam.id)))
       ]);
     }else{
       snaps = await Promise.all([
-        getDocs(query(collection(db, "tentatives_examens"), where("examenId", "==", exam.id), where("professeurUid", "==", currentUser.uid))),
-        getDocs(query(collection(db, "tentatives_examens"), where("examenId", "==", exam.id), where("professeurId", "==", currentUser.uid))),
-        getDocs(query(collection(db, "tentatives_examens"), where("examId", "==", exam.id), where("professeurUid", "==", currentUser.uid))),
-        getDocs(query(collection(db, "tentatives_examens"), where("examId", "==", exam.id), where("professeurId", "==", currentUser.uid)))
+        getDocsCache(query(collection(db, "tentatives_examens"), where("examenId", "==", exam.id), where("professeurUid", "==", currentUser.uid))),
+        getDocsCache(query(collection(db, "tentatives_examens"), where("examenId", "==", exam.id), where("professeurId", "==", currentUser.uid))),
+        getDocsCache(query(collection(db, "tentatives_examens"), where("examId", "==", exam.id), where("professeurUid", "==", currentUser.uid))),
+        getDocsCache(query(collection(db, "tentatives_examens"), where("examId", "==", exam.id), where("professeurId", "==", currentUser.uid)))
       ]);
     }
 
@@ -3649,7 +3748,7 @@ async function gradeAttempt(a, exam){
     });
     const finalScore = qs.length > 0 ? sumPts : Number(fd.get("noteTotale") || 0);
     try{
-      await updateDoc(doc(db, "tentatives_examens", a.id), {
+      await updateDocSafe(doc(db, "tentatives_examens", a.id), {
         notesQuestions,
         noteObtenue: finalScore,
         noteMax: maxDefault,
@@ -3701,7 +3800,7 @@ async function startExam(exam, existing){
       updatedAt: stamp()
     };
     try{
-      const ref = await addDoc(collection(db, "tentatives_examens"), data);
+      const ref = await addDocSafe(collection(db, "tentatives_examens"), data);
       attempt = { id: ref.id, ...data };
     }catch(e){
       return toast(friendly(e), true);
@@ -3788,7 +3887,7 @@ function saveAnswers(showError){
   const id = activeAttempt.id;
   saveQueue = saveQueue.then(() => {
     if(examSubmittedLock) return;
-    return updateDoc(doc(db, "tentatives_examens", id), { reponses: answers, updatedAt: stamp() });
+    return updateDocSafe(doc(db, "tentatives_examens", id), { reponses: answers, updatedAt: stamp() });
   }).catch(e => {
     if(showError && !examSubmittedLock) toast("Erreur de sauvegarde.", true);
   });
@@ -3838,7 +3937,7 @@ async function submitExam(auto){
   try{
     await saveQueue.catch(() => {});
 
-    await updateDoc(doc(db, "tentatives_examens", a.id), {
+    await updateDocSafe(doc(db, "tentatives_examens", a.id), {
       reponses: answers,
       notesQuestions,
       noteObtenue: autoScore,
@@ -3913,11 +4012,11 @@ async function renderNotesCours(){
   let notes = [];
   try{
     if(isAdmin()){
-      notes = (await getDocs(collection(db, "notes_cours"))).docs.map(d => ({ id: d.id, ...d.data() }));
+      notes = (await getDocsCache(collection(db, "notes_cours"))).docs.map(d => ({ id: d.id, ...d.data() }));
     }else if(teacher){
       const [byUidSnap, byIdSnap] = await Promise.all([
-        getDocs(query(collection(db, "notes_cours"), where("professeurUid", "==", currentUser.uid))),
-        getDocs(query(collection(db, "notes_cours"), where("professeurId", "==", currentUser.uid)))
+        getDocsCache(query(collection(db, "notes_cours"), where("professeurUid", "==", currentUser.uid))),
+        getDocsCache(query(collection(db, "notes_cours"), where("professeurId", "==", currentUser.uid)))
       ]);
       const mergedMap = new Map();
       byUidSnap.docs.forEach(d => mergedMap.set(d.id, { id: d.id, ...d.data() }));
@@ -3929,7 +4028,7 @@ async function renderNotesCours(){
         $("pageContent").innerHTML = '<div class="card">Votre compte n\'a pas de classe.</div>';
         return;
       }
-      notes = (await getDocs(query(collection(db, "notes_cours"), where("classeId", "==", cl)))).docs.map(d => ({ id: d.id, ...d.data() }));
+      notes = (await getDocsCache(query(collection(db, "notes_cours"), where("classeId", "==", cl)))).docs.map(d => ({ id: d.id, ...d.data() }));
       notes = notes.filter(n => isWithinDateWindow(n));
     }
   }catch(e){
@@ -4008,7 +4107,7 @@ async function renderNotesCours(){
     b.onclick = async () => {
       if(confirm("Supprimer cette note ?")){
         try{
-          await deleteDoc(doc(db, "notes_cours", b.dataset.delNote));
+          await deleteDocSafe(doc(db, "notes_cours", b.dataset.delNote));
           await renderNotesCours();
           toast("Supprimé.");
         }catch(e){
@@ -4024,7 +4123,7 @@ async function noteForm(n){
   let classesDisponibles = [];
   let matieresDisponibles = [];
   try{
-    const [clsSnap, matSnap] = await Promise.all([getDocs(collection(db, "classes")), getDocs(collection(db, "matieres"))]);
+    const [clsSnap, matSnap] = await Promise.all([getDocsCache(collection(db, "classes")), getDocsCache(collection(db, "matieres"))]);
     const allClasses = clsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
     matieresDisponibles = matSnap.docs.map(d => ({ id: d.id, ...d.data() }));
     if(isProfessor() && !isAdmin()){
@@ -4097,10 +4196,10 @@ async function noteForm(n){
       if(dateDebut && dateLimite && new Date(dateLimite).getTime() <= new Date(dateDebut).getTime()){
         throw new Error("La date limite doit être postérieure à la date de début.");
       }
-      if(n) await updateDoc(doc(db, "notes_cours", n.id), data);
+      if(n) await updateDocSafe(doc(db, "notes_cours", n.id), data);
       else{
         data.createdAt = stamp();
-        await addDoc(collection(db, "notes_cours"), data);
+        await addDocSafe(collection(db, "notes_cours"), data);
         await logActivity({ type: "note_cours", title: `Note de cours ajoutée : ${data.titre}`, classeId: data.classeId, matiereId: data.matiereId });
       }
       toast("Note enregistrée.");
@@ -4157,7 +4256,7 @@ async function renderBulletin(){
     anneeScolaire: "2026 - 2027"
   };
   try{
-    const cfgSnap = await getDoc(doc(db, "configuration", "etablissement_inlv"));
+    const cfgSnap = await getDocCache(doc(db, "configuration", "etablissement_inlv"));
     if(cfgSnap.exists()) schoolInfo = { ...schoolInfo, ...cfgSnap.data() };
   }catch(e){}
 
@@ -4198,7 +4297,7 @@ async function renderBulletin(){
     if($("saveSchoolInfoBtn")){
       $("saveSchoolInfoBtn").onclick = async () => {
         try{
-          await setDoc(doc(db, "configuration", "etablissement_inlv"), {
+          await setDocSafe(doc(db, "configuration", "etablissement_inlv"), {
             nom: $("cfgEcoleNom").value.trim() || "Institution Nouvelle Léonard de Vinci (INLV)",
             anneeScolaire: $("cfgEcoleAnnee").value.trim() || "2026 - 2027",
             adresse: $("cfgEcoleAdresse").value.trim() || "",
@@ -4220,9 +4319,9 @@ async function renderBulletin(){
   $("pageContent").innerHTML = `<div class="card"><h3>🎓 Mon carnet de notes & bulletin scolaire</h3><p class="muted">Chargement...</p></div>`;
   try{
     const [resSnap, bullSnap, matSnap] = await Promise.all([
-      getDocs(query(collection(db, "resultats"), where("etudiantId", "==", currentUser.uid))),
-      getDocs(query(collection(db, "bulletins"), where("etudiantId", "==", currentUser.uid), where("publie", "==", true))),
-      getDocs(collection(db, "matieres"))
+      getDocsCache(query(collection(db, "resultats"), where("etudiantId", "==", currentUser.uid))),
+      getDocsCache(query(collection(db, "bulletins"), where("etudiantId", "==", currentUser.uid), where("publie", "==", true))),
+      getDocsCache(collection(db, "matieres"))
     ]);
 
     const matMap = {};
@@ -4372,7 +4471,7 @@ async function renderBulletin(){
       if(!confirm("Vous ne pourrez télécharger ce bulletin qu'une seule fois. Continuer ?")) return;
 
       try{
-        await updateDoc(doc(db, "bulletins", latestBulletin.id), {
+        await updateDocSafe(doc(db, "bulletins", latestBulletin.id), {
           telechargePar: currentUser.uid,
           telechargeLe: serverTimestamp()
         });
@@ -4394,13 +4493,13 @@ async function loadTeacherAdminBulletins(schoolInfo){
   try{
     let bulletins = [];
     if(isAdmin()){
-      const snap = await getDocs(collection(db, "bulletins"));
+      const snap = await getDocsCache(collection(db, "bulletins"));
       bulletins = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     }else if(isProfessor()){
       const profClassIds = await getProfessorClassIds();
       if(profClassIds.length > 0){
         const snaps = await Promise.all(
-          profClassIds.map(cid => getDocs(query(collection(db, "bulletins"), where("classeId", "==", cid))))
+          profClassIds.map(cid => getDocsCache(query(collection(db, "bulletins"), where("classeId", "==", cid))))
         );
         const map = new Map();
         snaps.forEach(s => s.docs.forEach(d => map.set(d.id, { id: d.id, ...d.data() })));
@@ -4454,7 +4553,7 @@ async function loadTeacherAdminBulletins(schoolInfo){
     container.querySelectorAll("[data-edit-bulletin]").forEach(b => b.onclick = () => openBulletinForm(bulletins.find(x => x.id === b.dataset.editBulletin), schoolInfo));
     container.querySelectorAll("[data-del-bulletin]").forEach(b => b.onclick = async () => {
       if(confirm("Supprimer ce bulletin ?")){
-        await deleteDoc(doc(db, "bulletins", b.dataset.delBulletin));
+        await deleteDocSafe(doc(db, "bulletins", b.dataset.delBulletin));
         toast("Bulletin supprimé.");
         await loadTeacherAdminBulletins(schoolInfo);
       }
@@ -4462,7 +4561,7 @@ async function loadTeacherAdminBulletins(schoolInfo){
     container.querySelectorAll("[data-toggle-pub]").forEach(b => b.onclick = async () => {
       const id = b.dataset.togglePub;
       const cp = b.dataset.currentPub === "true";
-      await updateDoc(doc(db, "bulletins", id), { publie: !cp, updatedAt: stamp() });
+      await updateDocSafe(doc(db, "bulletins", id), { publie: !cp, updatedAt: stamp() });
       toast("Statut de publication mis à jour.");
       await loadTeacherAdminBulletins(schoolInfo);
     });
@@ -4477,11 +4576,11 @@ async function openBulletinForm(b, schoolInfo){
   let resultatsEleve = [];
 
   try{
-    const [us, cs] = await Promise.all([getDocs(collection(db, "users")), getDocs(collection(db, "classes"))]);
+    const [us, cs] = await Promise.all([getDocsCache(collection(db, "users")), getDocsCache(collection(db, "classes"))]);
     students = us.docs.map(d => ({ id: d.id, ...d.data() })).filter(u => ["eleve", "etudiant"].includes(u.role));
     classes = cs.docs.map(d => ({ id: d.id, ...d.data() }));
     if(b?.etudiantId){
-      const rs = await getDocs(query(collection(db, "resultats"), where("etudiantId", "==", b.etudiantId)));
+      const rs = await getDocsCache(query(collection(db, "resultats"), where("etudiantId", "==", b.etudiantId)));
       resultatsEleve = rs.docs.map(d => d.data());
     }
   }catch(e){}
@@ -4556,7 +4655,7 @@ async function openBulletinForm(b, schoolInfo){
       const sid = $("bulStudentSelect").value;
       if(sid){
         try{
-          const rs = await getDocs(query(collection(db, "resultats"), where("etudiantId", "==", sid)));
+          const rs = await getDocsCache(query(collection(db, "resultats"), where("etudiantId", "==", sid)));
           const vals = rs.docs.map(d => d.data()).map(r => ({ m: computeStudentNote20(r), c: getCoef(r, null) })).filter(x => x.m !== null);
           const sumC = vals.reduce((s, x) => s + x.c, 0);
           if(sumC > 0 && $("bulMoyenneInput")){
@@ -4586,8 +4685,8 @@ async function openBulletinForm(b, schoolInfo){
       publie: b ? !!b.publie : false,
       updatedAt: stamp()
     };
-    if(b) await updateDoc(doc(db, "bulletins", b.id), data);
-    else { data.createdAt = stamp(); await addDoc(collection(db, "bulletins"), data); }
+    if(b) await updateDocSafe(doc(db, "bulletins", b.id), data);
+    else { data.createdAt = stamp(); await addDocSafe(collection(db, "bulletins"), data); }
     toast("Bulletin enregistré.");
     area.innerHTML = "";
     await loadTeacherAdminBulletins(schoolInfo);
@@ -4611,34 +4710,34 @@ async function renderSchedule(page){
   const collectionName = isCourse ? "horaires_cours" : "horaires_examens";
   const title = isCourse ? "Horaires des cours" : "Horaires des examens";
   try{
-    const [classSnap, subjectSnap] = await Promise.all([getDocs(collection(db, "classes")), getDocs(collection(db, "matieres"))]);
+    const [classSnap, subjectSnap] = await Promise.all([getDocsCache(collection(db, "classes")), getDocsCache(collection(db, "matieres"))]);
     const classes = classSnap.docs.map(d => ({ id: d.id, ...d.data() }));
     let scheduleDocs = [];
     if(isStudent()){
       const cl = currentProfile?.classeId;
       if(cl){
-        const snap = await getDocs(query(collection(db, collectionName), where("classeId", "==", cl)));
+        const snap = await getDocsCache(query(collection(db, collectionName), where("classeId", "==", cl)));
         scheduleDocs = snap.docs;
       }
     }else if(isProfessor() && !isAdmin()){
       const uid = currentUser?.uid || "";
       const profClassIds = await getProfessorClassIds();
-      const queries = [getDocs(query(collection(db, collectionName), where("professeurUid", "==", uid)))];
+      const queries = [getDocsCache(query(collection(db, collectionName), where("professeurUid", "==", uid)))];
       profClassIds.forEach(cid => {
-        queries.push(getDocs(query(collection(db, collectionName), where("classeId", "==", cid))));
+        queries.push(getDocsCache(query(collection(db, collectionName), where("classeId", "==", cid))));
       });
       const snaps = await Promise.all(queries);
       const map = new Map();
       snaps.forEach(s => s.docs.forEach(d => map.set(d.id, d)));
       scheduleDocs = Array.from(map.values());
     }else{
-      const snap = await getDocs(collection(db, collectionName));
+      const snap = await getDocsCache(collection(db, collectionName));
       scheduleDocs = snap.docs;
     }
     let teachers = [];
     if(isAdmin()){
       try{
-        const teacherSnap = await getDocs(collection(db, "users"));
+        const teacherSnap = await getDocsCache(collection(db, "users"));
         teachers = teacherSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(u => u.role === "professeur");
       }catch(e){}
     }
@@ -4715,7 +4814,7 @@ function drawSchedulePage(page){
   $("pageContent").querySelectorAll("[data-schedule-delete]").forEach(b => b.onclick = async () => {
     if(!confirm("Supprimer cet emploi du temps ?")) return;
     const collectionName = page === "horaire_cours" ? "horaires_cours" : "horaires_examens";
-    await deleteDoc(doc(db, collectionName, b.dataset.scheduleDelete));
+    await deleteDocSafe(doc(db, collectionName, b.dataset.scheduleDelete));
     toast("Supprimé.");
     await renderSchedule(page);
   });
@@ -4767,8 +4866,8 @@ async function scheduleOpenForm(page, record){
       updatedAt: stamp()
     };
     const colName = isCourse ? "horaires_cours" : "horaires_examens";
-    if(record) await updateDoc(doc(db, colName, record.id), data);
-    else { data.createdAt = stamp(); await addDoc(collection(db, colName), data); }
+    if(record) await updateDocSafe(doc(db, colName, record.id), data);
+    else { data.createdAt = stamp(); await addDocSafe(collection(db, colName), data); }
     toast("Emploi du temps enregistré.");
     await renderSchedule(page);
   };
@@ -4778,42 +4877,16 @@ async function renderUsers(){
   if(!isAdmin()) return;
   try{
     const [usersSnap, classesSnap, matieresSnap, affectationsSnap, inscriptionsSnap, etudiantsSnap, elevesSnap] = await Promise.all([
-      getDocs(collection(db, "users")),
-      getDocs(collection(db, "classes")),
-      getDocs(collection(db, "matieres")),
-      getDocs(collection(db, "affectations")),
-      getDocs(collection(db, "inscriptions")),
-      getDocs(collection(db, "etudiants")),
-      getDocs(collection(db, "eleves"))
+      getDocsCache(collection(db, "users")),
+      getDocsCache(collection(db, "classes")),
+      getDocsCache(collection(db, "matieres")),
+      getDocsCache(collection(db, "affectations")),
+      getDocsCache(collection(db, "inscriptions")),
+      getDocsCache(collection(db, "etudiants")),
+      getDocsCache(collection(db, "eleves"))
     ]);
 
     const users = usersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-    // Synchroniser uniquement les profils acceptés dans l'annuaire
-for(const u of users){
-  const ref = doc(db, "annuaire_utilisateurs", u.id);
-
-  if(u.status === "accepted"){
-    const publicData = {
-      uid: u.id,
-      nom: u.nom || "",
-      prenom: u.prenom || "",
-      role: u.role || "",
-      status: "accepted",
-      classeId: u.classeId || "",
-      classIds: Array.isArray(u.classIds) ? u.classIds : []
-    };
-
-    const oldSnap = await getDoc(ref);
-
-    if(!oldSnap.exists() ||
-       JSON.stringify(oldSnap.data()) !== JSON.stringify(publicData)){
-      await setDoc(ref, publicData);
-    }
-  }else{
-    const oldSnap = await getDoc(ref);
-    if(oldSnap.exists()) await deleteDoc(ref);
-  }
-}
     const classes = classesSnap.docs.map(d => ({ id: d.id, ...d.data() }));
     const matieres = matieresSnap.docs.map(d => ({ id: d.id, ...d.data() }));
     const affectations = affectationsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -4838,7 +4911,7 @@ for(const u of users){
             .forEach(a => assignedClasses.add(String(a.classeId)));
         }
 
-        await setDoc(ref, {
+        const publicData = {
           uid: u.id,
           nom: u.nom || "",
           prenom: u.prenom || "",
@@ -4846,9 +4919,15 @@ for(const u of users){
           status: "accepted",
           classeId: u.classeId || "",
           classIds: Array.from(assignedClasses)
-        });
+        };
+        const oldSnap = await getDocCache(ref);
+        const oldData = oldSnap.exists() ? oldSnap.data() : null;
+        if(!oldData || JSON.stringify(oldData) !== JSON.stringify(publicData)){
+          await setDocSafe(ref, publicData);
+        }
       }else{
-        await deleteDoc(ref);
+        const oldSnap = await getDocCache(ref);
+        if(oldSnap.exists()) await deleteDocSafe(ref);
       }
     }
 
@@ -4940,7 +5019,7 @@ for(const u of users){
         const uid = btn.dataset.save;
         const role = $("pageContent").querySelector(`[data-role="${CSS.escape(uid)}"]`).value;
         const status = $("pageContent").querySelector(`[data-status="${CSS.escape(uid)}"]`).value;
-        await updateDoc(doc(db, "users", uid), { role, status, updatedAt: stamp() });
+        await updateDocSafe(doc(db, "users", uid), { role, status, updatedAt: stamp() });
         toast("Utilisateur mis à jour.");
         await renderUsers();
       };
@@ -4969,7 +5048,7 @@ for(const u of users){
         $("cancelAssign").onclick = () => { $("assignmentModalArea").innerHTML = ""; };
         $("confirmAssignStudent").onclick = async () => {
           const cid = $("modalStudentClass").value;
-          await updateDoc(doc(db, "users", uid), { classeId: cid, classIds: cid ? [cid] : [], updatedAt: stamp() });
+          await updateDocSafe(doc(db, "users", uid), { classeId: cid, classIds: cid ? [cid] : [], updatedAt: stamp() });
           toast("Classe assignée.");
           await renderUsers();
         };
@@ -5007,21 +5086,21 @@ for(const u of users){
         $("confirmAssignProf").onclick = async () => {
           const selectedClasses = Array.from($("modalProfClasses").selectedOptions).map(o => o.value);
           const selectedMatieres = Array.from($("modalProfMatieres").selectedOptions).map(o => o.value);
-          await updateDoc(doc(db, "users", uid), {
+          await updateDocSafe(doc(db, "users", uid), {
             classIds: selectedClasses,
             classeId: selectedClasses[0] || "",
             matiereIds: selectedMatieres,
             updatedAt: stamp()
           });
           const existingAffs = affectations.filter(a => a.professeurUid === uid);
-          for(const oldA of existingAffs) await deleteDoc(doc(db, "affectations", oldA.id));
+          for(const oldA of existingAffs) await deleteDocSafe(doc(db, "affectations", oldA.id));
           for(const cId of selectedClasses){
             if(selectedMatieres.length){
               for(const mId of selectedMatieres){
-                await addDoc(collection(db, "affectations"), { professeurUid: uid, classeId: cId, matiereId: mId, createdAt: stamp() });
+                await addDocSafe(collection(db, "affectations"), { professeurUid: uid, classeId: cId, matiereId: mId, createdAt: stamp() });
               }
             }else{
-              await addDoc(collection(db, "affectations"), { professeurUid: uid, classeId: cId, matiereId: "", createdAt: stamp() });
+              await addDocSafe(collection(db, "affectations"), { professeurUid: uid, classeId: cId, matiereId: "", createdAt: stamp() });
             }
           }
           toast("Affectations enregistrées.");
@@ -5041,7 +5120,7 @@ async function renderResourceControlSection(standalone = true, targetContainerId
   let appFerme = false;
 
   try{
-    const cfgSnap = await getDoc(doc(db, "configuration", "app_state"));
+    const cfgSnap = await getDocCache(doc(db, "configuration", "app_state"));
     if(cfgSnap.exists() && cfgSnap.data().ferme === true) appFerme = true;
   }catch(e){}
 
@@ -5057,7 +5136,7 @@ async function renderResourceControlSection(standalone = true, targetContainerId
   const statsPerCollection = await Promise.all(
     collectionNames.map(async colName => {
       try{
-        const snap = await getDocs(collection(db, colName));
+        const snap = await getDocsCache(collection(db, colName));
         let bytes = 0;
         snap.docs.forEach(d => {
           try{ bytes += new Blob([JSON.stringify(d.data())]).size; }catch(err){ bytes += JSON.stringify(d.data()).length * 2; }
@@ -5126,7 +5205,7 @@ async function renderResourceControlSection(standalone = true, targetContainerId
       toggleBtn.onclick = async () => {
         try{
           const nextClosed = !appFerme;
-          await setDoc(doc(db, "configuration", "app_state"), { ferme: nextClosed, updatedAt: stamp() }, { merge: true });
+          await setDocSafe(doc(db, "configuration", "app_state"), { ferme: nextClosed, updatedAt: stamp() }, { merge: true });
           toast(nextClosed ? "Application fermée pour les non-administrateurs." : "Application ouverte.");
           await renderResourceControlSection(standalone, targetContainerId);
         }catch(e){
@@ -5145,7 +5224,7 @@ async function renderBackup(){
   if(!isAdmin()) return;
   const out = {};
   for(const m of modules){
-    try{ out[m.collection] = (await getDocs(collection(db, m.collection))).docs.map(d => ({ id: d.id, ...d.data() })); }
+    try{ out[m.collection] = (await getDocsCache(collection(db, m.collection))).docs.map(d => ({ id: d.id, ...d.data() })); }
     catch(e){ out[m.collection] = []; }
   }
   const json = JSON.stringify(out, null, 2);
