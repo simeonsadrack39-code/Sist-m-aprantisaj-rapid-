@@ -5207,14 +5207,19 @@ async function renderResourceControlSection(standalone = true, targetContainerId
   const estimatedStorageBytes = 1024 * 1024 * 1024;
   const readPct = Math.min(100, Math.round((totalDocuments / estimatedReadQuota) * 100));
   const writePct = Math.min(100, Math.round(((totalDocuments * 0.4) / estimatedWriteQuota) * 100));
-  const storagePct = Math.min(100, Math.max(1, Number(((totalSizeBytes / estimatedStorageBytes) * 100).toFixed(2))));
+    const storagePct = null;
 
-  const alertLevel = storagePct >= 80 || readPct >= 80
-    ? { label: "Critique", cls: "alert-critique" }
-    : (storagePct >= 50 || readPct >= 50 ? { label: "Vigilance", cls: "alert-vigilance" } : { label: "Normal", cls: "alert-normal" });
+  const alertLevel = {
+    label: "Estimation locale",
+    cls: "alert-normal"
+  };
 
-  const formatSize = bytes => bytes < 1024 ? `${bytes} o` : (bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(2)} Ko` : `${(bytes / (1024 * 1024)).toFixed(2)} Mo`);
-
+  const formatSize = bytes =>
+    bytes < 1024
+      ? `${bytes} o`
+      : bytes < 1024 * 1024
+        ? `${(bytes / 1024).toFixed(2)} Ko`
+        : `${(bytes / (1024 * 1024)).toFixed(2)} Mo`;
   const html = `
     <div class="card" id="resourceControlCard">
       <div class="page-head">
@@ -5227,10 +5232,9 @@ async function renderResourceControlSection(standalone = true, targetContainerId
 
       <div class="stats-grid">
         <div class="stat"><small>Documents Firestore</small><strong>${totalDocuments}</strong></div>
-        <div class="stat"><small>Taille estimée des données</small><strong>${esc(formatSize(totalSizeBytes))}</strong></div>
-        <div class="stat"><small>Lecture estimée</small><strong>${readPct}%</strong></div>
-        <div class="stat"><small>Écriture estimée</small><strong>${writePct}%</strong></div>
-        <div class="stat"><small>Stockage estimé</small><strong>${storagePct}%</strong></div>
+        <div class="stat"><small>Lectures Firebase réelles</small><strong>Non disponible</strong></div>
+<div class="stat"><small>Écritures Firebase réelles</small><strong>Non disponible</strong></div>
+<div class="stat"><small>Taille estimée locale</small><strong>${esc(formatSize(totalSizeBytes))}</strong></div>
       </div>
 
       <div class="card" style="background:#f8fafc;">
