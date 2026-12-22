@@ -306,7 +306,7 @@ footer{text-align:center;padding:18px;color:var(--mut);font-size:12px;border-top
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, signOut, sendEmailVerification, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, doc, getDoc as firebaseGetDoc, setDoc as firebaseSetDoc, updateDoc as firebaseUpdateDoc, deleteDoc as firebaseDeleteDoc, collection, getDocs as firebaseGetDocs, addDoc as firebaseAddDoc, serverTimestamp, query, where, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, doc, getDoc as firebaseGetDoc, setDoc as firebaseSetDoc, updateDoc as firebaseUpdateDoc, deleteDoc as firebaseDeleteDoc, collection, getDocs as firebaseGetDocs, getCountFromServer, addDoc as firebaseAddDoc, serverTimestamp, query, where, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCaFe8LGgyTfhLSVpqfHjEd_z0U12SBuvg",
@@ -327,10 +327,28 @@ googleProvider.setCustomParameters({ prompt: "select_account" });
 const $ = id => document.getElementById(id);
 const stamp = () => serverTimestamp();
 
-// Cache courte des lectures Firestore : évite de relire les mêmes requêtes
-// lors des navigations répétées. Toute écriture réussie invalide la collection.
+// Cache courte et mutualisation des lectures Firestore.
+// Les règles et les requêtes restent inchangées : on évite seulement les lectures
+// identiques simultanées/répétées. Toute écriture réussie invalide la collection.
 const firestoreReadCache = new Map();
+const firestoreReadInFlight = new Map();
+const firestoreCollectionVersions = new Map();
 const FIRESTORE_READ_CACHE_TTL = 7000;
+const FIRESTORE_READ_CACHE_MAX = 250;
+
+function firestoreCollectionVersion(name){
+  return firestoreCollectionVersions.get(name || "*") || 0;
+}
+
+function storeFirestoreRead(key, value, collectionName, version){
+  if(firestoreCollectionVersion(collectionName) !== version) return value;
+  firestoreReadCache.set(key, { value, time: Date.now(), collection: collectionName });
+  while(firestoreReadCache.size > FIRESTORE_READ_CACHE_MAX){
+    const oldestKey = firestoreReadCache.keys().next().value;
+    firestoreReadCache.delete(oldestKey);
+  }
+  return value;
+}
 
 function firestorePathOf(ref){
   let path = ref?.path;
@@ -366,38 +384,70 @@ function firestoreQueryKey(ref){
 function invalidateFirestoreReadCache(ref, isDocument = false){
   const name = firestoreCollectionName(ref, isDocument);
   if(!name){
+    firestoreCollectionVersions.set("*", firestoreCollectionVersion("*") + 1);
     firestoreReadCache.clear();
     return;
   }
+  firestoreCollectionVersions.set(name, firestoreCollectionVersion(name) + 1);
   for(const [key, item] of firestoreReadCache){
     if(item.collection === name) firestoreReadCache.delete(key);
   }
 }
 
-async function getDocsCache(ref){
+async function readFirestoreCached(key, ref, reader, collectionName){
+  const now = Date.now();
+  const cached = firestoreReadCache.get(key);
+  if(cached && now - cached.time < FIRESTORE_READ_CACHE_TTL){
+    return cached.value;
+  }
+  if(cached) firestoreReadCache.delete(key);
+
+  // Une seule lecture réseau pour plusieurs appels identiques lancés ensemble.
+  if(firestoreReadInFlight.has(key)) return firestoreReadInFlight.get(key);
+
+  const version = firestoreCollectionVersion(collectionName);
+  const request = (async () => {
+    try{
+      const result = await reader(ref);
+      storeFirestoreRead(key, result, collectionName, version);
+      return result;
+    }finally{
+      if(firestoreReadInFlight.get(key) === request) firestoreReadInFlight.delete(key);
+    }
+  })();
+  firestoreReadInFlight.set(key, request);
+  return request;
+}
+
+function getDocsCache(ref){
   const uid = currentUser?.uid || "anonymous";
   const collectionName = firestoreCollectionName(ref, false);
   const key = "query|" + uid + "|" + firestoreQueryKey(ref);
-  const cached = firestoreReadCache.get(key);
-  if(cached && Date.now() - cached.time < FIRESTORE_READ_CACHE_TTL){
-    return cached.value;
-  }
-  const result = await firebaseGetDocs(ref);
-  firestoreReadCache.set(key, { value: result, time: Date.now(), collection: collectionName });
-  return result;
+  return readFirestoreCached(key, ref, firebaseGetDocs, collectionName);
 }
 
-async function getDocCache(ref){
+function getDocCache(ref){
   const uid = currentUser?.uid || "anonymous";
   const path = firestorePathOf(ref);
+  const collectionName = firestoreCollectionName(ref, true);
   const key = "doc|" + uid + "|" + path;
-  const cached = firestoreReadCache.get(key);
-  if(cached && Date.now() - cached.time < FIRESTORE_READ_CACHE_TTL){
-    return cached.value;
+  return readFirestoreCached(key, ref, firebaseGetDoc, collectionName);
+}
+
+// Agrégats Firestore : compter sans télécharger tous les documents.
+// Utilisé uniquement lorsque l'écran n'a besoin que d'un nombre.
+async function getCountCache(ref){
+  const uid = currentUser?.uid || "anonymous";
+  const collectionName = firestoreCollectionName(ref, false);
+  const key = "count|" + uid + "|" + firestoreQueryKey(ref);
+  try{
+    const snap = await readFirestoreCached(key, ref, getCountFromServer, collectionName);
+    return Number(snap?.data?.()?.count || 0);
+  }catch(e){
+    // Repli sur la lecture classique si l'agrégat n'est pas disponible.
+    const snap = await getDocsCache(ref);
+    return snap.size;
   }
-  const result = await firebaseGetDoc(ref);
-  firestoreReadCache.set(key, { value: result, time: Date.now(), collection: firestoreCollectionName(ref, true) });
-  return result;
 }
 
 async function setDocSafe(ref, ...args){
@@ -1004,9 +1054,8 @@ async function completeLogin(user){
     $("userInfo").textContent = `${[currentProfile.prenom, currentProfile.nom].filter(Boolean).join(" ") || user.displayName || user.email} — ${roleName(currentProfile.role)}`;
     pageHistory = [];
     
-await chargerDonneesReference();
-await updateNotificationCounts();
-buildNavigation();
+// openPage gère déjà le chargement des références, les notifications
+// et la construction du menu : ne pas refaire ces lectures avant l'accueil.
 await openPage("accueil", false);
 
   }catch(e){
@@ -1025,6 +1074,8 @@ onAuthStateChanged(auth, u => {
     currentUser = null;
     currentProfile = null;
     firestoreReadCache.clear();
+    firestoreReadInFlight.clear();
+    firestoreCollectionVersions.clear();
 
     cacheNomsUtilisateurs = {};
     cacheNomsClasses = {};
@@ -1370,20 +1421,17 @@ async function updateNotificationCounts(skipPage = ""){
 
   let unreadMessagesCount = 0;
   try{
-    const [sentSnap, receivedSnap] = await Promise.all([
-      getDocsCache(query(collection(db, "messages"), where("senderUid", "==", uid), limit(120))),
-      getDocsCache(query(collection(db, "messages"), where("recipientUid", "==", uid), limit(120)))
-    ]);
+    // Les messages envoyés ne peuvent pas être non lus par leur expéditeur :
+    // seule la requête des messages reçus est nécessaire pour ce compteur.
+    const receivedSnap = await getDocsCache(
+      query(collection(db, "messages"), where("recipientUid", "==", uid), limit(120))
+    );
 
-    const mMap = new Map();
-    [...sentSnap.docs, ...receivedSnap.docs].forEach(d => {
-      mMap.set(d.id, d.data());
-    });
-
-    unreadMessagesCount = Array.from(mMap.values()).filter(x =>
-      x.senderUid !== uid &&
-      (!Array.isArray(x.readBy) || !x.readBy.includes(uid))
-    ).length;
+    unreadMessagesCount = receivedSnap.docs.filter(d => {
+      const x = d.data();
+      return x.senderUid !== uid &&
+        (!Array.isArray(x.readBy) || !x.readBy.includes(uid));
+    }).length;
   }catch(e){
     unreadMessagesCount = 0;
   }
@@ -1678,8 +1726,8 @@ async function renderDashboard(){
 
   if(isAdmin()){
     const names = ["etudiants","eleves","professeurs","classes","cours","devoirs","examens"];
-    const counts = await Promise.all(names.map(async n => (await getDocsCache(collection(db, n))).size));
-    const waiting = await getDocsCache(query(collection(db, "users"), where("status", "==", "attente")));
+    const counts = await Promise.all(names.map(n => getCountCache(collection(db, n))));
+    const waitingCount = await getCountCache(query(collection(db, "users"), where("status", "==", "attente")));
 
     let appOpenState = true;
     try{
@@ -1700,7 +1748,7 @@ async function renderDashboard(){
       ["Classes", nbClasses],
       ["Cours", nbCours],
       ["Devoirs & Examens", nbDevExam],
-      ["Comptes en attente", waiting.size]
+      ["Comptes en attente", waitingCount]
     ].map(x => `<div class="stat"><small>${esc(x[0])}</small><strong>${x[1]}</strong></div>`).join("") + `</div>`;
 
     html += `<div class="card"><h3>📊 Aperçu statistique</h3>` + [
@@ -1735,9 +1783,9 @@ async function renderDashboard(){
       + `</div><div id="dashboardResourceControl"></div>`;
   }else if(currentProfile.role === "professeur"){
     const uid = currentUser.uid;
-    const [myDev, myEx, myRem] = await Promise.all([
-      getDocsCache(query(collection(db, "devoirs"), where("professeurUid", "==", uid))),
-      getDocsCache(query(collection(db, "examens"), where("professeurUid", "==", uid))),
+    const [myDevCount, myExCount, myRem] = await Promise.all([
+      getCountCache(query(collection(db, "devoirs"), where("professeurUid", "==", uid))),
+      getCountCache(query(collection(db, "examens"), where("professeurUid", "==", uid))),
       getDocsCache(query(collection(db, "remises"), where("professeurUid", "==", uid)))
     ]);
     const remList = myRem.docs.map(d => d.data());
@@ -1747,8 +1795,8 @@ async function renderDashboard(){
 
     html += `<div class="stats-grid">
       <div class="stat"><small>Classes affectées</small><strong style="font-size:15px;">${esc(assignedClasses)}</strong></div>
-      <div class="stat"><small>Mes devoirs</small><strong>${myDev.size}</strong></div>
-      <div class="stat"><small>Mes examens</small><strong>${myEx.size}</strong></div>
+      <div class="stat"><small>Mes devoirs</small><strong>${myDevCount}</strong></div>
+      <div class="stat"><small>Mes examens</small><strong>${myExCount}</strong></div>
       <div class="stat"><small>Remises reçues</small><strong>${remList.length}</strong></div>
       <div class="stat"><small>Corrections à faire</small><strong>${pendingCorrections}</strong></div>
     </div>`;
@@ -1767,10 +1815,10 @@ async function renderDashboard(){
   }else{
     const uid = currentUser.uid;
     const cl = currentProfile?.classeId || "";
-    const [myCours, myDev, myEx, myRes] = await Promise.all([
-      cl ? getDocsCache(query(collection(db, "cours"), where("classeId", "==", cl))) : Promise.resolve({ size: 0 }),
-      cl ? getDocsCache(query(collection(db, "devoirs"), where("classeId", "==", cl))) : Promise.resolve({ size: 0 }),
-      cl ? getDocsCache(query(collection(db, "examens"), where("classeId", "==", cl))) : Promise.resolve({ size: 0 }),
+    const [myCoursCount, myDevCount, myExCount, myRes] = await Promise.all([
+      cl ? getCountCache(query(collection(db, "cours"), where("classeId", "==", cl))) : Promise.resolve(0),
+      cl ? getCountCache(query(collection(db, "devoirs"), where("classeId", "==", cl))) : Promise.resolve(0),
+      cl ? getCountCache(query(collection(db, "examens"), where("classeId", "==", cl))) : Promise.resolve(0),
       getDocsCache(query(collection(db, "resultats"), where("etudiantId", "==", uid)))
     ]);
     const resList = myRes.docs.map(d => d.data());
@@ -1780,9 +1828,9 @@ async function renderDashboard(){
 
     html += `<div class="stats-grid">
       <div class="stat"><small>Ma classe</small><strong style="font-size:15px;">${esc(cl ? nomClasseLisible(cl) : "Non assignée")}</strong></div>
-      <div class="stat"><small>Cours</small><strong>${myCours.size}</strong></div>
-      <div class="stat"><small>Devoirs</small><strong>${myDev.size}</strong></div>
-      <div class="stat"><small>Examens</small><strong>${myEx.size}</strong></div>
+      <div class="stat"><small>Cours</small><strong>${myCoursCount}</strong></div>
+      <div class="stat"><small>Devoirs</small><strong>${myDevCount}</strong></div>
+      <div class="stat"><small>Examens</small><strong>${myExCount}</strong></div>
       <div class="stat"><small>Dernière note</small><strong>${esc(String(lastGrade))}</strong></div>
       <div class="stat"><small>Moyenne (/20)</small><strong>${esc(String(avg20))}</strong></div>
     </div>`;
@@ -2155,24 +2203,29 @@ async function renderRemisesSection(m){
     return;
   }
 
-  // Compléter les devoirs/examens manquants par ID si nécessaire
-  for(const r of remisesDocs){
-    if(r.devoirId && !devoirsById[r.devoirId]){
+  // Compléter en parallèle les devoirs/examens manquants par ID.
+  // Les lectures identiques restent mutualisées par getDocCache().
+  const missingDevoirIds = [...new Set(remisesDocs
+    .map(r => r.devoirId)
+    .filter(id => id && !devoirsById[id]))];
+  const missingExamenIds = [...new Set(examAttemptsDocs
+    .map(a => a.examenId || a.examId)
+    .filter(id => id && !examensById[id]))];
+
+  await Promise.all([
+    ...missingDevoirIds.map(async id => {
       try{
-        const ds = await getDocCache(doc(db, "devoirs", r.devoirId));
+        const ds = await getDocCache(doc(db, "devoirs", id));
         if(ds.exists()) devoirsById[ds.id] = { id: ds.id, ...ds.data() };
       }catch(e){}
-    }
-  }
-  for(const a of examAttemptsDocs){
-    const exId = a.examenId || a.examId;
-    if(exId && !examensById[exId]){
+    }),
+    ...missingExamenIds.map(async id => {
       try{
-        const es = await getDocCache(doc(db, "examens", exId));
+        const es = await getDocCache(doc(db, "examens", id));
         if(es.exists()) examensById[es.id] = { id: es.id, ...es.data() };
       }catch(e){}
-    }
-  }
+    })
+  ]);
 
   // Déduplication des tentatives d'examens terminées/remises par (examenId, etudiantId)
   const validAttempts = examAttemptsDocs.filter(a =>
@@ -2541,8 +2594,7 @@ function openInlineHomeworkCorrection(sub){
         type: "correction_devoir",
         title: `Correction devoir : ${sub.title}`,
         details: `Élève : ${sub.studentName} · Note : ${noteVal}/${maxDefault}`,
-        classeId: r.classeId || "",
-        targetStudentId: r.etudiantId || ""
+          targetStudentId: r.etudiantId || ""
       });
       toast("Correction du devoir enregistrée.");
       await renderRemisesSection(modules.find(x => x.id === "remises"));
@@ -5249,3 +5301,4 @@ if("serviceWorker" in navigator){
 </script>
 </body>
 </html>
+      classeId: r.classeId || "",
