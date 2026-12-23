@@ -704,7 +704,7 @@ function formatAnswersHtml(value){
   return esc(data);
 }
 
-function renderQuestionAnswerPairs(questionsList, answersValue, attachmentsList = []){
+function renderQuestionAnswerPairs(questionsList, answersValue, attachmentsList = [], includeCorrectAnswer = false){
   const qs = Array.isArray(questionsList) ? questionsList : [];
   const parsedObj = parseAnswersObject(answersValue);
   let html = "";
@@ -719,16 +719,35 @@ function renderQuestionAnswerPairs(questionsList, answersValue, attachmentsList 
         ? "Aucune réponse enregistrée."
         : (Array.isArray(rawAns) ? rawAns.join(", ") : String(rawAns));
 
+      const hasCorrect = includeCorrectAnswer && String(q?.correctAnswer || "").trim() !== "";
+      const isCorrect = hasCorrect && answersMatch(ansText, q.correctAnswer);
+
+      const answerColor = isCorrect ? "#15803d" : (hasCorrect ? "#dc2626" : "#334155");
+      const answerIcon = hasCorrect ? (isCorrect ? "✓" : "✗") : "";
+
       let optionsHtml = "";
       if((q.type === "qcm" || q.type === "vrai_faux") && Array.isArray(q.options)){
         optionsHtml = `<div style="margin:6px 0;"><b>Choix :</b> ` + q.options.map((opt, i) => {
           const optionText = typeof opt === "object" ? (opt.label ?? opt.text ?? opt.value ?? "") : opt;
           const selected = answersMatch(optionText, ansText);
-          return `<span style="display:inline-block;padding:3px 8px;margin:2px;border:1px solid ${selected ? "#16a34a" : "#cbd5e1"};border-radius:6px;background:${selected ? "#dcfce7" : "#fff"};font-size:12px;">${String.fromCharCode(65+i)}. ${esc(optionText)}${selected ? " ✓" : ""}</span>`;
+          const correctOption = hasCorrect && answersMatch(optionText, q.correctAnswer);
+          const color = selected ? (isCorrect ? "#15803d" : "#dc2626") : (correctOption ? "#15803d" : "#cbd5e1");
+          return `<span style="display:inline-block;padding:3px 8px;margin:2px;border:1px solid ${color};border-radius:6px;background:${correctOption ? "#dcfce7" : (selected ? "#fee2e2" : "#fff")};font-size:12px;">${String.fromCharCode(65+i)}. ${esc(optionText)}${selected ? (isCorrect ? " ✓" : " ✗") : (correctOption ? " ✓" : "")}</span>`;
         }).join("") + `</div>`;
       }
 
-      return `<div class="qa-pair"><div class="qa-q">Question ${qNum} (${qPts} pt${qPts > 1 ? "s" : ""}) : ${esc(qText)}</div>${optionsHtml}<div class="qa-a"><strong>Réponse de l'élève :</strong> ${esc(ansText)}</div></div>`;
+      const correctBlock = hasCorrect && !isCorrect
+        ? `<div style="margin-top:6px;color:#15803d;"><strong>✓ Bonne réponse :</strong> ${esc(q.correctAnswer)}</div>`
+        : "";
+
+      return `<div class="qa-pair">
+        <div class="qa-q">Question ${qNum} (${qPts} pt${qPts > 1 ? "s" : ""}) : ${esc(qText)}</div>
+        ${optionsHtml}
+        <div class="qa-a" style="color:${answerColor};">
+          <strong>${answerIcon} Réponse de l'élève :</strong> ${esc(ansText)}
+        </div>
+        ${correctBlock}
+      </div>`;
     }).join("");
   }else if(parsedObj){
     const keys = Object.keys(parsedObj).sort((a,b) => Number(a) - Number(b));
@@ -2352,7 +2371,7 @@ async function renderRemisesSection(m){
 
             <div style="margin-top:10px;">
               <strong>Questions et réponses de l'élève :</strong>
-              ${renderQuestionAnswerPairs(item.questions, item.answersSource, item.attachments)}
+              ${renderQuestionAnswerPairs(item.questions, item.answersSource, item.attachments, item.corrected)}
             </div>
 
             ${item.commentText ? `
@@ -2456,7 +2475,11 @@ function openInlineExamCorrection(sub){
           return `
             <div class="exam-question">
               <h4>Question ${i + 1} (${pts} pt${pts > 1 ? "s" : ""}) : ${esc(q.question || "")}</h4>
-              <p><b>Réponse de l'élève :</b> ${esc(Array.isArray(given) ? given.join(", ") : String(given))}</p>
+              <p style="color:${q.correctAnswer && answersMatch(given, q.correctAnswer) ? '#15803d' : '#dc2626'};">
+  <b>${q.correctAnswer && answersMatch(given, q.correctAnswer) ? '✓' : '✗'} Réponse de l'élève :</b>
+  ${esc(Array.isArray(given) ? given.join(", ") : String(given))}
+</p>
+${q.correctAnswer ? `<p style="color:#15803d;"><b>✓ Bonne réponse :</b> ${esc(q.correctAnswer)}</p>` : ""}
               <label>Points attribués (max ${pts})</label>
               <input type="number" name="pts_${i}" min="0" max="${pts}" step="0.5" value="${initialNotes[i]}" required>
             </div>
@@ -2549,7 +2572,7 @@ function openInlineHomeworkCorrection(sub){
 
       <div class="exam-question">
         <h4>Travaux et réponses de l'élève</h4>
-        ${renderQuestionAnswerPairs(sub.questions, sub.answersSource, sub.attachments)}
+        ${renderQuestionAnswerPairs(sub.questions, sub.answersSource, sub.attachments, true)}
       </div>
 
       <form id="inlineHwCorrForm">
