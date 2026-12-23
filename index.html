@@ -1265,6 +1265,7 @@ $("backNavBtn").addEventListener("click", async () => {
   }
 });
 
+
 const modules = [
   { id: "etudiants", title: "Étudiants", collection: "etudiants", fields: [["nom","Nom"],["prenom","Prénom"],["email","Email"],["telephone","Téléphone"],["classeId","Classe"]] },
   { id: "eleves", title: "Élèves", collection: "eleves", fields: [["nom","Nom"],["prenom","Prénom"],["email","Email"],["telephone","Téléphone"],["classeId","Classe"]] },
@@ -1272,13 +1273,10 @@ const modules = [
   { id: "departements", title: "Départements", collection: "departements", fields: [["nom","Nom"],["code","Code département"],["description","Description"]] },
   { id: "filieres", title: "Filières", collection: "filieres", fields: [["nom","Nom"],["description","Description"],["departementId","Code département"]] },
   { id: "classes", title: "Classes", collection: "classes", fields: [["nom","Nom de la classe"],["niveau","Niveau"],["filiereId","Code filière"],["anneeAcademique","Année académique"]] },
-  { id: "matieres", title: "Matières", collection: "matieres", fields: [["nom","Nom"],["code","Code matière"],["coefficient","Coefficient"],["description","Description"]] },
-  { id: "cours", title: "Cours", collection: "cours", fields: [["nom","Titre"],["description","Description"],["matiereId","Code matière"],["classeId","Classe"]] },
-  { id: "annees", title: "Années académiques", collection: "annees_academiques", fields: [["nom","Nom"],["debut","Date de début"],["fin","Date de fin"],["statut","Statut"]] },
-  { id: "affectations", title: "Affectations", collection: "affectations", fields: [["professeurUid","Compte professeur"],["classeId","Classe"],["matiereId","Code matière"],["coursId","Code cours"]] },
-  { id: "inscriptions", title: "Inscriptions", collection: "inscriptions", fields: [["etudiantId","Compte étudiant"],["eleveId","Compte élève"],["classeId","Classe"],["anneeAcademique","Année académique"],["statut","Statut"]] },
-  { id: "devoirs", title: "Devoirs", collection: "devoirs", fields: [["titre","Titre"],["description","Description"],["classeId","Classe"],["matiereId","Matière"],["dateDebut","Date de début"],["dateLimite","Date limite"],["dureeMinutes","Durée (minutes)"]] },
-  { id: "examens", title: "Examens", collection: "examens", fields: [["titre","Titre de l'examen"],["description","Description"],["classeId","Classe"],["matiereId","Matière"],["dateDebut","Date de début"],["dateLimite","Date de fin"],["dureeMinutes","Durée en minutes"]] },
+
+  { id: "devoirs", title: "Devoirs", collection: "devoirs", fields: [["titre","Titre"],["description","Description"],["classeId","Classe"],["matiereId","Matière"],["noteMax","Barème total (points)"],["dateDebut","Date de début"],["dateLimite","Date limite"],["dureeMinutes","Durée (minutes)"]] },
+  { id: "examens", title: "Examens", collection: "examens", fields: [["titre","Titre de l'examen"],["description","Description"],["classeId","Classe"],["matiereId","Matière"],["noteMax","Barème total (points)"],["dateDebut","Date de début"],["dateLimite","Date de fin"],["dureeMinutes","Durée en minutes"]] },
+
   { id: "remises", title: "Remises de travaux", collection: "remises", fields: [["devoirId","Code devoir"],["etudiantId","Compte élève"],["classeId","Classe"],["contenu","Travail remis"],["note100","Note sur 100"],["commentaire","Commentaire"],["statut","Statut"],["dateDebut","Date de début de disponibilité"],["dateLimite","Date limite de disponibilité"]] },
   { id: "resultats", title: "Résultats & Notes", collection: "resultats", fields: [["etudiantId","Compte élève"],["classeId","Classe"],["matiereId","Matière"],["periode","Trimestre / Période"],["anneeAcademique","Année académique"],["noteDevoir","Note devoir (/20)"],["noteExamen","Note examen (/20)"],["noteContinue","Contrôle continu (/20)"],["coefficient","Coefficient"],["note20","Moyenne matière (/20)"],["note100","Note sur 100"],["commentaire","Appréciation"]] },
   { id: "videos", title: "Vidéos", collection: "videos", fields: [["titre","Titre"],["classeId","Classe"],["matiereId","Matière"],["url","Lien vidéo"],["description","Description"],["dateDebut","Date de début"],["dateLimite","Date de fin"]] },
@@ -1287,6 +1285,7 @@ const modules = [
   { id: "statistiques", title: "Statistiques", collection: "statistiques", fields: [["nom","Nom"],["description","Description"],["valeur","Valeur"]] },
   { id: "configuration", title: "Configuration", collection: "configuration", fields: [["nom","Nom"],["valeur","Valeur"],["description","Description"]] }
 ];
+
 
 const navItems = [
   ["accueil", "🏠 Accueil"],
@@ -2267,9 +2266,11 @@ async function renderRemisesSection(m){
   remisesDocs.forEach(r => {
     const dev = r.devoirId ? devoirsById[r.devoirId] : null;
     const qs = r.questionsJSON ? parseQuestions({ questionsJSON: r.questionsJSON }) : (dev ? parseQuestions(dev) : []);
-    const totalPts = qs.length
+    const totalPts = Number(dev?.noteMax) > 0
+  ? Number(dev.noteMax)
+  : (qs.length
       ? qs.reduce((s, q) => s + (Number(q.points) || 1), 0)
-      : Number(dev?.noteMax || 100);
+      : 100);
     const corrected = isRemiseCorrected(r);
     const submittedMs = parseDateMs(r.dateRemise || r.createdAt || r.updatedAt, 0);
 
@@ -2290,8 +2291,8 @@ async function renderRemisesSection(m){
       submittedMs,
       corrected,
       scoreText: corrected
-        ? `${r.note100 !== undefined && r.note100 !== "" ? esc(r.note100) + " / 100" : esc(r.noteObtenue ?? "—")}`
-        : "En attente de correction",
+  ? `${esc(r.note100 ?? r.noteObtenue ?? "—")} / ${totalPts}`
+  : "En attente de correction",
       commentText: r.commentaire || ""
     });
   });
@@ -2300,9 +2301,11 @@ async function renderRemisesSection(m){
     const exId = a.examenId || a.examId;
     const exam = examensById[exId] || null;
     const qs = exam ? parseQuestions(exam) : [];
-    const totalPts = qs.length
+    const totalPts = Number(a.noteMax || exam?.noteMax) > 0
+  ? Number(a.noteMax || exam.noteMax)
+  : (qs.length
       ? qs.reduce((s, q) => s + (Number(q.points) || 1), 0)
-      : Number(a.noteMax || exam?.noteMax || 20);
+      : 20);
     const corrected = isExamAttemptCorrected(a);
     const submittedMs = parseDateMs(a.dateRemise || a.updatedAt || a.createdAt, 0);
 
@@ -2555,7 +2558,7 @@ function openInlineHomeworkCorrection(sub){
   const area = $("inlineCorrectionArea");
   if(!area) return;
   const r = sub.raw;
-  const maxDefault = Number(sub.totalPoints || 100);
+  const maxDefault = Number(sub.parentItem?.noteMax || sub.totalPoints || 100);
   const currentNote = r.note100 !== undefined && r.note100 !== ""
     ? Number(r.note100)
     : (r.noteObtenue !== undefined && r.noteObtenue !== "" ? Number(r.noteObtenue) : 0);
@@ -2607,6 +2610,7 @@ function openInlineHomeworkCorrection(sub){
       await updateDocSafe(doc(db, "remises", r.id), {
         note100: noteVal,
         noteObtenue: noteVal,
+        noteMax: maxDefault,
         commentaire,
         statut: "corrige",
         corrigePar: currentUser.uid,
@@ -3140,7 +3144,23 @@ async function recordForm(m, r){
       data.questionsJSON = JSON.stringify(questions);
       const duration = Number(data.dureeMinutes || 30);
       if(Number.isFinite(duration) && duration > 0) data.dureeMinutes = Math.floor(duration);
-      if(questions.length > 0) data.noteMax = questions.reduce((s, q) => s + Number(q.points || 0), 0);
+      const baremeTotal = Number(data.noteMax);
+if(!Number.isFinite(baremeTotal) || baremeTotal <= 0){
+  return toast("Veuillez saisir un barème total supérieur à 0.", true);
+}
+data.noteMax = baremeTotal;
+      if(questions.length > 0){
+  const totalQuestions = questions.reduce(
+    (s, q) => s + Number(q.points || 0), 0
+  );
+
+  if(Math.abs(totalQuestions - baremeTotal) > 0.001){
+    return toast(
+      `Le total des points des questions (${totalQuestions}) doit être égal au barème choisi (${baremeTotal}).`,
+      true
+    );
+  }
+}
       data.statut = "publie";
       data.publie = true;
     }
@@ -3772,7 +3792,9 @@ async function gradeAttempt(a, exam){
   const qs = parseQuestions(exam);
   const answers = a.reponses || {};
   const area = $("gradeArea");
-  const maxDefault = qs.reduce((s, q) => s + (Number(q.points) || 1), 0) || Number(exam.noteMax || 20);
+  const maxDefault = Number(exam.noteMax) > 0
+  ? Number(exam.noteMax)
+  : (qs.reduce((s, q) => s + (Number(q.points) || 1), 0) || 20);
   const initialNotes = {};
   let initialTotal = 0;
 
