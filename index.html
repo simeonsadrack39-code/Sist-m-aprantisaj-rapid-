@@ -5210,115 +5210,51 @@ async function renderUsers(){
   }
 }
 
-async function renderResourceControlSection(standalone = true, targetContainerId = null){
+
+  
+
+async function renderResourceControlSection(){
   if(!isAdmin()) return;
-  let totalDocuments = 0;
-  let totalSizeBytes = 0;
-  let appFerme = false;
 
-  try{
-    const cfgSnap = await getDocCache(doc(db, "configuration", "app_state"));
-    if(cfgSnap.exists() && cfgSnap.data().ferme === true) appFerme = true;
-  }catch(e){}
+  const firebaseConsoleURL =
+    "https://console.firebase.google.com/project/konesans-plus/firestore/databases/-default-/usage";
 
-  const collectionNames = [
-    "users", "etudiants", "eleves", "professeurs", "departements", "filieres",
-    "classes", "matieres", "cours", "annees_academiques", "affectations",
-    "inscriptions", "devoirs", "examens", "tentatives_examens", "remises",
-    "resultats", "bulletins", "videos", "documents", "annonces", "notes_cours",
-    "horaires_cours", "horaires_examens", "messages", "activites", "statistiques",
-    "configuration"
-  ];
-
-  const statsPerCollection = await Promise.all(
-    collectionNames.map(async colName => {
-      try{
-        const snap = await getDocsCache(collection(db, colName));
-        let bytes = 0;
-        snap.docs.forEach(d => {
-          try{ bytes += new Blob([JSON.stringify(d.data())]).size; }catch(err){ bytes += JSON.stringify(d.data()).length * 2; }
-        });
-        totalDocuments += snap.size;
-        totalSizeBytes += bytes;
-        return { colName, count: snap.size, bytes };
-      }catch(e){
-        return { colName, count: 0, bytes: 0 };
-      }
-    })
-  );
-
-  const estimatedReadQuota = 50000;
-  const estimatedWriteQuota = 20000;
-  const estimatedStorageBytes = 1024 * 1024 * 1024;
-  const readPct = Math.min(100, Math.round((totalDocuments / estimatedReadQuota) * 100));
-  const writePct = Math.min(100, Math.round(((totalDocuments * 0.4) / estimatedWriteQuota) * 100));
-    const storagePct = null;
-
-  const alertLevel = {
-    label: "Estimation locale",
-    cls: "alert-normal"
-  };
-
-  const formatSize = bytes =>
-    bytes < 1024
-      ? `${bytes} o`
-      : bytes < 1024 * 1024
-        ? `${(bytes / 1024).toFixed(2)} Ko`
-        : `${(bytes / (1024 * 1024)).toFixed(2)} Mo`;
-  const html = `
-    <div class="card" id="resourceControlCard">
-      <div class="page-head">
-        <div>
-          <h3>🛡️ Contrôle des ressources & Maintenance Firestore</h3>
-          <p class="muted">Surveillance du volume de données et gestion de l'état de l'application.</p>
-        </div>
-        <span class="badge ${alertLevel.cls}">État : ${esc(alertLevel.label)}</span>
-      </div>
+  $("pageContent").innerHTML = `
+    <div class="card">
+      <h3>🛡️ Ressources Firestore — ${esc(PLATFORM_NAME)}</h3>
 
       <div class="stats-grid">
-        <div class="stat"><small>Documents Firestore</small><strong>${totalDocuments}</strong></div>
-        <div class="stat"><small>Lectures Firebase réelles</small><strong>Non disponible</strong></div>
-<div class="stat"><small>Écritures Firebase réelles</small><strong>Non disponible</strong></div>
-<div class="stat"><small>Taille estimée locale</small><strong>${esc(formatSize(totalSizeBytes))}</strong></div>
-      </div>
+        <div class="stat">
+          <small>Suivi des ressources</small>
+          <strong>Firebase</strong>
+        </div>
 
-      <div class="card" style="background:#f8fafc;">
-        <h4>Contrôle d'accès de l'application</h4>
-        <p class="muted">État actuel : <strong>${appFerme ? "Application Fermée" : "Application Ouverte"}</strong></p>
-        <div class="actions">
-          <button class="btn ${appFerme ? "success" : "danger"}" type="button" id="rcToggleAppBtn">${appFerme ? "Ouvrir l'application" : "Fermer l'application"}</button>
-          <button class="btn secondary" type="button" id="rcRefreshBtn">Actualiser les statistiques</button>
+        <div class="stat">
+          <small>Lectures supplémentaires</small>
+          <strong>0</strong>
+        </div>
+
+        <div class="stat">
+          <small>Stockage</small>
+          <strong>Disponible dans Firebase</strong>
         </div>
       </div>
+
+      <p class="muted">
+        Pour consulter le stockage utilisé, le nombre de documents
+        et l'utilisation de Firestore, ouvrez la console Firebase.
+        Cette page ne lance aucune lecture supplémentaire dans Firestore.
+      </p>
+
+      <a
+        href="${firebaseConsoleURL}"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="btn">
+        📊 Consulter les ressources Firebase
+      </a>
     </div>
   `;
-
-  if(standalone){
-    $("pageContent").innerHTML = html;
-  }else if(targetContainerId && $(targetContainerId)){
-    $(targetContainerId).innerHTML = html;
-  }
-
-  const attachEvents = () => {
-    const toggleBtn = $("rcToggleAppBtn");
-    const refreshBtn = $("rcRefreshBtn");
-    if(toggleBtn){
-      toggleBtn.onclick = async () => {
-        try{
-          const nextClosed = !appFerme;
-          await setDocSafe(doc(db, "configuration", "app_state"), { ferme: nextClosed, updatedAt: stamp() }, { merge: true });
-          toast(nextClosed ? "Application fermée pour les non-administrateurs." : "Application ouverte.");
-          await renderResourceControlSection(standalone, targetContainerId);
-        }catch(e){
-          toast(friendly(e), true);
-        }
-      };
-    }
-    if(refreshBtn){
-      refreshBtn.onclick = () => renderResourceControlSection(standalone, targetContainerId);
-    }
-  };
-  attachEvents();
 }
 
 async function renderBackup(){
