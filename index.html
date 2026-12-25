@@ -5213,48 +5213,108 @@ async function renderUsers(){
 
   
 
-async function renderResourceControlSection(){
+async function renderResourceControlSection(standalone = true, targetId = "pageContent"){
   if(!isAdmin()) return;
 
-  const firebaseConsoleURL =
-    "https://console.firebase.google.com/project/konesans-plus/firestore/databases/-default-/usage";
+  const target = $(targetId);
+  if(!target) return;
 
-  $("pageContent").innerHTML = `
+  let localApproxBytes = 0;
+
+  try{
+    for(let i = 0; i < localStorage.length; i++){
+      const k = localStorage.key(i);
+      const v = localStorage.getItem(k) || "";
+      localApproxBytes += (k.length + v.length) * 2;
+    }
+  }catch(e){}
+
+  const firebaseURL =
+    "https://console.firebase.google.com/project/sist-aprantisaj/firestore/databases/-default-/usage";
+
+  target.innerHTML = `
     <div class="card">
-      <h3>🛡️ Ressources Firestore — ${esc(PLATFORM_NAME)}</h3>
+      <h3>🛡️ Contrôle des ressources & maintenance INLV</h3>
 
       <div class="stats-grid">
         <div class="stat">
-          <small>Suivi des ressources</small>
-          <strong>Firebase</strong>
+          <small>Lectures Firestore</small>
+          <strong style="font-size:18px;">Console Firebase</strong>
         </div>
 
         <div class="stat">
-          <small>Lectures supplémentaires</small>
-          <strong>0</strong>
+          <small>Écritures Firestore</small>
+          <strong style="font-size:18px;">Console Firebase</strong>
         </div>
 
         <div class="stat">
-          <small>Stockage</small>
-          <strong>Disponible dans Firebase</strong>
+          <small>Suppressions Firestore</small>
+          <strong style="font-size:18px;">Console Firebase</strong>
+        </div>
+
+        <div class="stat">
+          <small>Cache navigateur</small>
+          <strong style="font-size:18px;">
+            ${(localApproxBytes / 1024).toFixed(1)} Ko
+          </strong>
         </div>
       </div>
 
       <p class="muted">
-        Pour consulter le stockage utilisé, le nombre de documents
-        et l'utilisation de Firestore, ouvrez la console Firebase.
-        Cette page ne lance aucune lecture supplémentaire dans Firestore.
+        Consultez les statistiques officielles de votre projet
+        directement dans Firebase.
       </p>
 
-      <a
-        href="${firebaseConsoleURL}"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="btn">
-        📊 Consulter les ressources Firebase
-      </a>
+      <div class="actions">
+        <a
+          class="btn primary"
+          href="${firebaseURL}"
+          target="_blank"
+          rel="noopener noreferrer">
+          📊 Voir les ressources Firebase
+        </a>
+
+        <button class="btn secondary" type="button"
+          id="maintClearLocalCacheBtn">
+          Vider le cache local des notifications
+        </button>
+
+        <button class="btn secondary" type="button"
+          id="maintRecalcBadgesBtn">
+          Recalculer les indicateurs rouges
+        </button>
+      </div>
     </div>
   `;
+
+  if($("maintClearLocalCacheBtn")){
+    $("maintClearLocalCacheBtn").onclick = async () => {
+      if(!confirm("Réinitialiser uniquement les marqueurs locaux de consultation ?")) return;
+
+      const toRemove = [];
+
+      for(let i = 0; i < localStorage.length; i++){
+        const k = localStorage.key(i);
+        if(k && (k.startsWith("inlv_seen_") || k.startsWith("seen_"))){
+          toRemove.push(k);
+        }
+      }
+
+      toRemove.forEach(k => localStorage.removeItem(k));
+
+      await updateNotificationCounts();
+      buildNavigation();
+      toast("Indicateurs réinitialisés.");
+    };
+  }
+
+  if($("maintRecalcBadgesBtn")){
+    $("maintRecalcBadgesBtn").onclick = async () => {
+      await updateNotificationCounts();
+      buildNavigation();
+      toast("Indicateurs recalculés.");
+    };
+  }
 }
 
 async function renderBackup(){
