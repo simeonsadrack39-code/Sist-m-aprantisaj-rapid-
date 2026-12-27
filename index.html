@@ -2420,8 +2420,20 @@ async function renderRemisesSection(m){
                 <span class="badge info">${item.kind === "examen" ? "Examen" : "Devoir"}</span>
                 <strong style="font-size:16px;margin-left:6px;">${esc(item.title)}</strong>
                 <div class="muted" style="font-size:12px;margin-top:4px;">
-                  <b>Élève :</b> ${esc(item.studentName)} · <b>Classe :</b> ${esc(item.className)} · <b>Points possibles :</b> ${esc(String(item.totalPoints))} pts · <b>Soumis le :</b> ${esc(item.submittedLabel)}
-                </div>
+  <b>Élève :</b> ${esc(item.studentName)} ·
+  <b>Classe :</b> ${esc(item.className)} ·
+  <b>Professeur :</b> ${esc(nomUtilisateurLisible(
+    item.parentItem?.professeurUid ||
+    item.parentItem?.professeurId ||
+    item.raw.professeurUid ||
+    item.raw.professeurId
+  ) || "Non renseigné")} ·
+  <b>Matière :</b> ${esc(nomMatiereLisible(
+    item.parentItem?.matiereId || item.raw.matiereId
+  ) || "Non renseignée")} ·
+  <b>Points possibles :</b> ${esc(String(item.totalPoints))} pts ·
+  <b>Soumis le :</b> ${esc(item.submittedLabel)}
+</div>
               </div>
               <div>
                 ${item.corrected
@@ -2502,6 +2514,7 @@ async function renderRemisesSection(m){
 function openInlineExamCorrection(sub){
   const area = $("inlineCorrectionArea");
   if(!area) return;
+
   const a = sub.raw;
   const qs = sub.questions || [];
   const answers = parseAnswersObject(a.reponses) || a.reponses || {};
@@ -2515,14 +2528,23 @@ function openInlineExamCorrection(sub){
       const saved = (a.notesQuestions || {})[i];
       const given = answers[i] ?? answers[String(i)];
       const isObjective = ["qcm", "vrai_faux", "trou"].includes(q.type);
-      const automaticScore = isObjective && q.correctAnswer && answersMatch(given, q.correctAnswer)
-        ? (Number(q.points) || 1)
-        : 0;
-      initialNotes[i] = saved !== undefined ? Number(saved) : automaticScore;
+
+      const automaticScore = isObjective &&
+        q.correctAnswer &&
+        answersMatch(given, q.correctAnswer)
+          ? (Number(q.points) || 1)
+          : 0;
+
+      initialNotes[i] = saved !== undefined
+        ? Number(saved)
+        : automaticScore;
+
       initialTotal += initialNotes[i];
     });
   }else{
-    initialTotal = a.noteObtenue !== undefined && a.noteObtenue !== "" ? Number(a.noteObtenue) : 0;
+    initialTotal = a.noteObtenue !== undefined && a.noteObtenue !== ""
+      ? Number(a.noteObtenue)
+      : 0;
   }
 
   area.innerHTML = `
@@ -2530,27 +2552,79 @@ function openInlineExamCorrection(sub){
       <div class="page-head">
         <div>
           <h3>Correction examen : ${esc(sub.title)}</h3>
-          <p class="muted">Élève : <b>${esc(sub.studentName)}</b> · Classe : <b>${esc(sub.className)}</b> · Soumis le : ${esc(sub.submittedLabel)}</p>
+          <p class="muted">
+            Élève : <b>${esc(sub.studentName)}</b>
+            · Classe : <b>${esc(sub.className)}</b>
+            · Soumis le : <b>${esc(sub.submittedLabel)}</b>
+          </p>
         </div>
         <button class="btn secondary" type="button" id="closeInlineCorr">Fermer</button>
       </div>
 
       <form id="inlineExamCorrForm">
+
         ${qs.length ? qs.map((q, i) => {
           const pts = Number(q.points) || 1;
-          const given = answers[i] ?? answers[String(i)] ?? "Aucune réponse enregistrée.";
+          const given = answers[i] ?? answers[String(i)] ?? "";
           const oldEval = (a.evaluationsQuestions || {})[i] || {};
-const evalStatus = oldEval.correct === true ? "bon" :
-                   oldEval.correct === false ? "mauvais" : "";
+
           return `
             <div class="exam-question">
-              <h4>Question ${i + 1} (${pts} pt${pts > 1 ? "s" : ""}) : ${esc(q.question || "")}</h4>
-              const oldEval = (a.evaluationsQuestions || {})[i] || {};
-const evalStatus = oldEval.correct === true ? "bon" :
-                   oldEval.correct === false ? "mauvais" : "";
-${q.correctAnswer ? `<p style="color:#15803d;"><b>✓ Bonne réponse :</b> ${esc(q.correctAnswer)}</p>` : ""}
-              <label>Points attribués (max ${pts})</label>
-              <input type="number" name="pts_${i}" min="0" max="${pts}" step="0.5" value="${initialNotes[i]}" required>
+              <h4>
+                Question ${i + 1}
+                (${pts} pt${pts > 1 ? "s" : ""}) :
+                ${esc(q.question || q.texte || q.enonce || "")}
+              </h4>
+
+              <div class="qa-a">
+                <strong>Réponse de l'élève :</strong>
+                ${esc(Array.isArray(given) ? given.join(", ") : String(given || "Aucune réponse enregistrée."))}
+              </div>
+
+              ${q.correctAnswer ? `
+                <p style="color:#15803d;">
+                  <b>✓ Bonne réponse :</b> ${esc(q.correctAnswer)}
+                </p>
+              ` : ""}
+
+              ${q.type === "ecrit" ? `
+                <div class="field" style="margin-top:12px;padding:12px;border:1px solid var(--bd);border-radius:8px;background:#fff;">
+                  <label>Évaluation de la réponse ouverte</label>
+
+                  <div style="margin:8px 0;">
+                    <label>
+                      <input type="radio"
+                        name="evaluation_ouverte_${i}"
+                        value="bon"
+                        ${oldEval.correct === true ? "checked" : ""}>
+                      ✓ Bon
+                    </label>
+
+                    <label style="margin-left:15px;">
+                      <input type="radio"
+                        name="evaluation_ouverte_${i}"
+                        value="mauvais"
+                        ${oldEval.correct === false ? "checked" : ""}>
+                      ✗ Pa bon
+                    </label>
+                  </div>
+
+                  <label>Bon repons lan</label>
+                  <textarea name="bonne_reponse_${i}"
+                    placeholder="Ekri bon repons lan...">${esc(oldEval.bonneReponse || "")}</textarea>
+                </div>
+              ` : ""}
+
+              <div class="field">
+                <label>Points attribués (max ${pts})</label>
+                <input type="number"
+                  name="pts_${i}"
+                  min="0"
+                  max="${pts}"
+                  step="0.5"
+                  value="${initialNotes[i]}"
+                  required>
+              </div>
             </div>
           `;
         }).join("") : `
@@ -2562,65 +2636,97 @@ ${q.correctAnswer ? `<p style="color:#15803d;"><b>✓ Bonne réponse :</b> ${esc
 
         <div class="field">
           <label>Note totale (/ ${maxDefault}) *</label>
-          <input type="number" name="noteTotale" min="0" max="${maxDefault}" step="0.5" value="${initialTotal}" required>
+          <input type="number"
+            name="noteTotale"
+            min="0"
+            max="${maxDefault}"
+            step="0.5"
+            value="${initialTotal}"
+            required>
         </div>
+
         <div class="field">
           <label>Commentaire / Appréciation</label>
-          <textarea name="commentaire" placeholder="Saisir un commentaire pour l'élève...">${esc(a.commentaire || "")}</textarea>
+          <textarea name="commentaire"
+            placeholder="Saisir un commentaire pour l'élève...">${esc(a.commentaire || "")}</textarea>
         </div>
+
         <div class="actions">
-          <button class="btn primary" type="submit">Enregistrer la correction</button>
-          <button class="btn secondary" type="button" id="cancelInlineCorrBtn">Annuler</button>
+          <button class="btn primary" type="submit">
+            Enregistrer la correction
+          </button>
+          <button class="btn secondary" type="button" id="cancelInlineCorrBtn">
+            Annuler
+          </button>
         </div>
       </form>
     </div>
   `;
 
-  area.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  const closeFn = () => { area.innerHTML = ""; };
+  area.scrollIntoView({ behavior:"smooth", block:"nearest" });
+
+  const closeFn = () => {
+    area.innerHTML = "";
+  };
+
   $("closeInlineCorr").onclick = closeFn;
   $("cancelInlineCorrBtn").onclick = closeFn;
 
   $("inlineExamCorrForm").onsubmit = async e => {
     e.preventDefault();
+
     const fd = new FormData(e.currentTarget);
     const notesQuestions = {};
-const evaluationsQuestions = {};
-let sumPts = 0;
+    const evaluationsQuestions = {
+      ...(a.evaluationsQuestions || {})
+    };
 
-qs.forEach((q, i) => {
-  if(q.type === "ecrit"){
-    const selected = fd.get("evaluation_ouverte_" + i);
-    const bonneReponse = String(fd.get("bonne_reponse_" + i) || "").trim();
+    let sumPts = 0;
 
-    if(selected === "bon" || selected === "mauvais"){
-      evaluationsQuestions[i] = {
-        correct: selected === "bon",
-        bonneReponse
-      };
-    }
-  }
-});
     qs.forEach((q, i) => {
+      if(q.type === "ecrit"){
+        const selected = fd.get("evaluation_ouverte_" + i);
+        const bonneReponse = String(
+          fd.get("bonne_reponse_" + i) || ""
+        ).trim();
+
+        if(selected === "bon" || selected === "mauvais"){
+          evaluationsQuestions[i] = {
+            correct: selected === "bon",
+            bonneReponse
+          };
+        }
+      }
+
       const val = Number(fd.get("pts_" + i) || 0);
       notesQuestions[i] = val;
       sumPts += val;
     });
-    const finalScore = qs.length > 0 ? sumPts : Number(fd.get("noteTotale") || 0);
-    const commentaire = String(fd.get("commentaire") || "").trim();
+
+    const finalScore = qs.length > 0
+      ? sumPts
+      : Number(fd.get("noteTotale") || 0);
+
+    const commentaire = String(
+      fd.get("commentaire") || ""
+    ).trim();
 
     try{
-      await updateDocSafe(doc(db, "tentatives_examens", a.id), {
-        notesQuestions,
-        evaluationsQuestions,
-        noteObtenue: finalScore,
-        noteMax: maxDefault,
-        commentaire,
-        statut: "termine",
-        corrigePar: currentUser.uid,
-        dateCorrection: stamp(),
-        updatedAt: stamp()
-      });
+      await updateDocSafe(
+        doc(db, "tentatives_examens", a.id),
+        {
+          notesQuestions,
+          evaluationsQuestions,
+          noteObtenue: finalScore,
+          noteMax: maxDefault,
+          commentaire,
+          statut: "termine",
+          corrigePar: currentUser.uid,
+          dateCorrection: stamp(),
+          updatedAt: stamp()
+        }
+      );
+
       await logActivity({
         type: "correction_examen",
         title: `Correction examen : ${sub.title}`,
@@ -2628,14 +2734,19 @@ qs.forEach((q, i) => {
         classeId: a.classeId || "",
         targetStudentId: a.etudiantId || ""
       });
+
       toast("Correction de l'examen enregistrée.");
-      await renderRemisesSection(modules.find(x => x.id === "remises"));
+      await renderRemisesSection(
+        modules.find(x => x.id === "remises")
+      );
+
     }catch(err){
       toast(friendly(err), true);
     }
   };
 }
 
+    
 function openInlineHomeworkCorrection(sub){
   const area = $("inlineCorrectionArea");
   if(!area) return;
@@ -2657,7 +2768,13 @@ function openInlineHomeworkCorrection(sub){
 
       <div class="exam-question">
         <h4>Travaux et réponses de l'élève</h4>
-        ${renderQuestionAnswerPairs(sub.questions, sub.answersSource, sub.attachments, true)}
+        ${renderQuestionAnswerPairs(
+  sub.questions,
+  sub.answersSource,
+  sub.attachments,
+  true,
+  r.evaluationsQuestions || {}
+)}
       </div>
 
       <form id="inlineHwCorrForm">
