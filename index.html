@@ -779,16 +779,14 @@ function renderQuestionAnswerPairs(
         : "";
 
       const writtenCorrection = hasEvaluation
-        ? `
-          <div style="margin-top:8px;padding:9px;border-radius:8px;background:${isCorrect ? "#f0fdf4" : "#fef2f2"};border:1px solid ${isCorrect ? "#86efac" : "#fecaca"};">
+        ? `<div style="margin-top:8px;padding:9px;border-radius:8px;background:${isCorrect ? "#f0fdf4" : "#fef2f2"};border:1px solid ${isCorrect ? "#86efac" : "#fecaca"};">
             <strong style="color:${isCorrect ? "#15803d" : "#dc2626"};">
               ${isCorrect ? "✓ Bon" : "✗ Pa bon"}
             </strong>
             ${evaluation.bonneReponse
               ? `<div style="margin-top:6px;"><b>Bon repons lan :</b><div class="qa-a">${esc(evaluation.bonneReponse)}</div></div>`
               : ""}
-          </div>
-        `
+          </div>`
         : "";
 
       return `<div class="qa-pair">
@@ -801,8 +799,10 @@ function renderQuestionAnswerPairs(
         ${writtenCorrection}
       </div>`;
     }).join("");
+
   }else if(parsedObj){
     const keys = Object.keys(parsedObj).sort((a,b) => Number(a) - Number(b));
+
     html += keys.map((k, idx) => {
       const val = parsedObj[k];
       const ansText = (val === undefined || val === null || String(val).trim() === "")
@@ -811,6 +811,7 @@ function renderQuestionAnswerPairs(
 
       return `<div class="qa-pair"><div class="qa-q">Réponse ${idx + 1}</div><div class="qa-a"><strong>Réponse de l'élève :</strong> ${esc(ansText)}</div></div>`;
     }).join("");
+
   }else{
     html += `<div class="qa-pair"><div class="qa-a"><strong>Réponse de l'élève :</strong> ${formatAnswersHtml(answersValue)}</div></div>`;
   }
@@ -818,7 +819,7 @@ function renderQuestionAnswerPairs(
   const validAttachments = (Array.isArray(attachmentsList) ? attachmentsList : []).filter(Boolean);
 
   if(validAttachments.length > 0){
-    html += `<div style="margin-top:8px;"><b>Pièces jointes :</b> ${validAttachments.map(link => `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(link)}</a>`).join(" · ")}</div>`;
+    html += `<div style="margin-top:8px;"><b>Pièces jointes :</b> ${validAttachments.map(link => `${esc(link)}`).join(" · ")}</div>`;
   }
 
   return html;
@@ -1331,8 +1332,8 @@ const modules = [
   { id: "filieres", title: "Filières", collection: "filieres", fields: [["nom","Nom"],["description","Description"],["departementId","Code département"]] },
   { id: "classes", title: "Classes", collection: "classes", fields: [["nom","Nom de la classe"],["niveau","Niveau"],["filiereId","Code filière"],["anneeAcademique","Année académique"]] },
 
-  { id: "devoirs", title: "Devoirs", collection: "devoirs", fields: [["titre","Titre"],["description","Description"],["classeId","Classe"],["matiereId","Matière"],["noteMax","Barème total (points)"],["dateDebut","Date de début"],["dateLimite","Date limite"],["dureeMinutes","Durée (minutes)"]] },
-  { id: "examens", title: "Examens", collection: "examens", fields: [["titre","Titre de l'examen"],["description","Description"],["classeId","Classe"],["matiereId","Matière"],["noteMax","Barème total (points)"],["dateDebut","Date de début"],["dateLimite","Date de fin"],["dureeMinutes","Durée en minutes"]] },
+  { id: "devoirs", title: "Devoirs", collection: "devoirs", fields: [["titre","Titre"],["description","Description"],["classeId","Classe"],["matiereId","Matière"],["professeurUid","Professeur"],["noteMax","Barème total (points)"],["dateDebut","Date de début"],["dateLimite","Date limite"],["dureeMinutes","Durée (minutes)"]] },
+  { id: "examens", title: "Examens", collection: "examens", fields: [["titre","Titre de l'examen"],["description","Description"],["classeId","Classe"],["matiereId","Matière"],["professeurUid","Professeur"],["noteMax","Barème total (points)"],["dateDebut","Date de début"],["dateLimite","Date de fin"],["dureeMinutes","Durée en minutes"]] },
 
   { id: "remises", title: "Remises de travaux", collection: "remises", fields: [["devoirId","Code devoir"],["etudiantId","Compte élève"],["classeId","Classe"],["contenu","Travail remis"],["note100","Note sur 100"],["commentaire","Commentaire"],["statut","Statut"],["dateDebut","Date de début de disponibilité"],["dateLimite","Date limite de disponibilité"]] },
   { id: "resultats", title: "Résultats & Notes", collection: "resultats", fields: [["etudiantId","Compte élève"],["classeId","Classe"],["matiereId","Matière"],["periode","Trimestre / Période"],["anneeAcademique","Année académique"],["noteDevoir","Note devoir (/20)"],["noteExamen","Note examen (/20)"],["noteContinue","Contrôle continu (/20)"],["coefficient","Coefficient"],["note20","Moyenne matière (/20)"],["note100","Note sur 100"],["commentaire","Appréciation"]] },
